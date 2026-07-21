@@ -2,95 +2,69 @@ package cn.whiteg.bnes.voicechat;
 
 import cn.whiteg.bnes.BNes;
 import com.grapeshot.halfnes.PrefsSingleton;
-import de.maxhenkel.voicechat.Voicechat;
-import de.maxhenkel.voicechat.api.VoicechatApi;
-import de.maxhenkel.voicechat.api.VoicechatConnection;
-import de.maxhenkel.voicechat.api.VoicechatPlugin;
-import de.maxhenkel.voicechat.api.VoicechatServerApi;
-import de.maxhenkel.voicechat.api.audio.AudioConverter;
-import de.maxhenkel.voicechat.api.audiochannel.AudioChannel;
-import de.maxhenkel.voicechat.api.events.EventRegistration;
-import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
-import de.maxhenkel.voicechat.plugins.impl.VoicechatServerApiImpl;
-import de.maxhenkel.voicechat.voice.server.Server;
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
+import su.plo.voice.api.addon.AddonInitializer;
+import su.plo.voice.api.addon.InjectPlasmoVoice;
+import su.plo.voice.api.addon.annotation.Addon;
+import su.plo.voice.api.server.PlasmoVoiceServer;
+import su.plo.voice.api.server.audio.line.ServerSourceLine;
+import su.plo.voice.api.server.audio.line.ServerSourceLineManager;
 
-import java.lang.reflect.InvocationTargetException;
-import java.util.UUID;
+import java.util.Optional;
 
-public class VoiceChatPlugin implements VoicechatPlugin {
+public class VoiceChatPlugin {
     final BNes plugin;
-    Server SERVER;
-    VoicechatServerApi API;
-    AudioConverter CONVERTER;
+    PlasmoVoiceServer voiceServer;
+    ServerSourceLine sourceLine;
+
+    @Addon(id = "bnes", name = "BNes", version = "1.4.5", authors = {"MoeWhite"})
+    public static class BNesAddon implements AddonInitializer {
+        @InjectPlasmoVoice
+        private PlasmoVoiceServer voiceServer;
+        private VoiceChatPlugin parent;
+
+        @Override
+        public void onAddonInitialize() {
+            if (parent != null) {
+                parent.onVoiceServerReady(voiceServer);
+            }
+        }
+    }
+
+    private final BNesAddon addon = new BNesAddon();
 
     public VoiceChatPlugin(BNes plugin) {
         this.plugin = plugin;
-        //不注册事件了吧，没有意义
-//        BukkitVoicechatService service = Bukkit.getServer().getServicesManager().load(BukkitVoicechatService.class);
-//        if (service != null){
-//            service.registerPlugin(this);
-//        }
-        SERVER = Voicechat.SERVER.getServer();
-        try{
-            //新的VoiceChat
-            API = (VoicechatServerApi) VoicechatServerApiImpl.class.getMethod("instance").invoke(null);
-        }catch (Exception e){
-            try{
-                //旧版本方法
-                //noinspection JavaReflectionMemberAccess
-                API = VoicechatServerApiImpl.class.getConstructor(org.bukkit.Server.class).newInstance(Bukkit.getServer());
-            }catch (InstantiationException | IllegalAccessException | InvocationTargetException |
-                    NoSuchMethodException ex){
-                throw new RuntimeException(ex);
-            }
+        addon.parent = this;
+        try {
+            PlasmoVoiceServer.getAddonsLoader().load(addon);
+        } catch (Exception e) {
+            plugin.getLogger().warning("Failed to load Plasmo Voice addon: " + e.getMessage());
         }
-        CONVERTER = API.getAudioConverter();
-        PrefsSingleton.get().putInt("sampleRate",48000); //设置采样率
+        PrefsSingleton.get().putInt("sampleRate", 48000);
     }
 
-    @Override
-    public String getPluginId() {
-        return plugin.getName();
+    private void onVoiceServerReady(PlasmoVoiceServer server) {
+        this.voiceServer = server;
+        ServerSourceLineManager lineManager = server.getSourceLineManager();
+        Optional<ServerSourceLine> existing = lineManager.getLineByName("bnes");
+        sourceLine = existing.orElseGet(() ->
+                lineManager.createBuilder(addon, "bnes", plugin.getName(), "", 0)
+                        .build()
+        );
+        plugin.getLogger().info("Hooked Plasmo Voice");
+        // Re-init audio on all renders now that voice server is available
+        plugin.getRenderMap().values().forEach(render -> render.initAudio());
     }
 
-    @Override
-    public void initialize(VoicechatApi api) {
-        plugin.getLogger().info("初始化服务 " + api.toString());
+    public PlasmoVoiceServer getVoiceServer() {
+        return voiceServer;
     }
 
-
-    @Override
-    public void registerEvents(EventRegistration registration) {
-        registration.registerEvent(VoicechatServerStartedEvent.class,this::onServerStarted);
+    public ServerSourceLine getSourceLine() {
+        return sourceLine;
     }
 
-    public void onServerStarted(VoicechatServerStartedEvent event) {
-        var api = event.getVoicechat();
-        plugin.getLogger().info("启动服务 " + api.toString());
-//        final Group g = api.createGroup("1","");
-//        final OpusEncoder encoder = api.createEncoder();
-//        final LocationalAudioChannel channel = api.createLocationalAudioChannel(UUID.randomUUID(),null,null);
-    }
-
-    public AudioChannel openAudio(UUID uuid,Player player) {
-        final VoicechatConnection connection = API.getConnectionOf(API.fromServerPlayer(player));
-        if (connection != null){
-            return API.createStaticAudioChannel(uuid,connection.getPlayer().getServerLevel(),connection);
-        }
-        return null;
-    }
-
-    public Server getServer() {
-        return SERVER;
-    }
-
-    public VoicechatServerApi getApi() {
-        return API;
-    }
-
-    public AudioConverter getConverter() {
-        return CONVERTER;
+    public boolean isAvailable() {
+        return voiceServer != null;
     }
 }

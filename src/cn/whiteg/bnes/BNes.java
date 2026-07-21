@@ -9,7 +9,6 @@ import cn.whiteg.bnes.render.BukkitRender1x;
 import cn.whiteg.bnes.utils.CardFactory;
 import cn.whiteg.bnes.utils.CommonUtils;
 import cn.whiteg.bnes.voicechat.VoiceChatPlugin;
-import io.netty.util.collection.IntObjectHashMap;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
@@ -32,7 +31,7 @@ public class BNes extends PluginBase {
     public Setting setting;
     PlayerNms playerNms;
     Map<String, BukkitRender> nameRenderMap = new HashMap<>();
-    IntObjectHashMap<BukkitRender> idRenderMap = new IntObjectHashMap<>();
+    Map<Integer, BukkitRender> idRenderMap = new HashMap<>();
     CardFactory cardFactory;
     private CommandManage commandManage;
     private Economy economy;
@@ -75,24 +74,24 @@ public class BNes extends PluginBase {
         commandManage.setExecutor();
         cardFactory = new CardFactory(romDir,setting.cardItem);
         regListener(new PlayerListener(this));
+        // Create VoiceChatPlugin early so initAudio() can find it
+        Plugin plasmoPlugin = Bukkit.getPluginManager().getPlugin("plasmovoice");
+        if (plasmoPlugin != null){
+            voiceChatPlugin = new VoiceChatPlugin(this);
+            getLogger().info("hooked: " + plasmoPlugin.getDescription().getFullName());
+        }
         loadRenders();
         final Logger logger = getLogger();
         logger.info("Current Nms: " + playerNms.getClass().getSimpleName());
-        Bukkit.getScheduler().scheduleSyncDelayedTask(this,() -> {
-            Plugin p;
-            p = Bukkit.getPluginManager().getPlugin("Vault");
-            if (p != null){
+        // Delay Vault hookup only
+        Bukkit.getGlobalRegionScheduler().runDelayed(this, scheduledTask -> {
+            Plugin vaultPlugin = Bukkit.getPluginManager().getPlugin("Vault");
+            if (vaultPlugin != null){
                 RegisteredServiceProvider<Economy> economyProvider = getServer().getServicesManager().getRegistration(Economy.class);
                 if (economyProvider != null){
                     this.economy = economyProvider.getProvider();
-                    logger.info("hooked: " + p.getDescription().getFullName());
+                    logger.info("hooked: " + vaultPlugin.getDescription().getFullName());
                 }
-            }
-            p = Bukkit.getPluginManager().getPlugin("voicechat");
-            if (p != null){
-                voiceChatPlugin = new VoiceChatPlugin(this);
-                logger.info("hooked: " + p.getDescription().getFullName());
-//            regListener(new TestListener());
             }
         },15);
 

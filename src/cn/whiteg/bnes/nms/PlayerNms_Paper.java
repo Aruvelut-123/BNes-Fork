@@ -1,86 +1,126 @@
 package cn.whiteg.bnes.nms;
 
 import cn.whiteg.bnes.BNes;
-import cn.whiteg.bnes.utils.NMSUtils;
-import io.netty.channel.Channel;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Input;
-import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
-import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 public class PlayerNms_Paper implements PlayerNms {
+    private static Method getLastClientInputMethod;
+    private static Method getHandleMethod;
+    private static Object connectionField; // Field object for 'connection'
+    private static Class<?> connectionClass;
+    private static Class<?> serverPlayerClass;
+
     static {
-        try{
-            ServerPlayer.class.getMethod("getLastClientInput");
-        }catch (NoSuchMethodException e){
+        try {
+            serverPlayerClass = Class.forName("net.minecraft.server.level.ServerPlayer");
+            getLastClientInputMethod = serverPlayerClass.getMethod("getLastClientInput");
+            getHandleMethod = Class.forName("org.bukkit.craftbukkit.entity.CraftPlayer").getMethod("getHandle");
+            connectionClass = Class.forName("net.minecraft.network.Connection");
+            connectionField = serverPlayerClass.getField("connection");
+        } catch (Exception e) {
             throw new RuntimeException(e);
         }
     }
 
-    //经过测试，Spigot无法使用这一映射
     @Override
     public boolean getJumping(LivingEntity entity) {
-        if (NMSUtils.getNmsEntity(entity) instanceof ServerPlayer player){
-            return player.getLastClientInput().jump();
+        try {
+            Object nmsEntity = getNmsEntity(entity);
+            if (serverPlayerClass.isInstance(nmsEntity)) {
+                Object input = getLastClientInputMethod.invoke(nmsEntity);
+                return (boolean) input.getClass().getMethod("jump").invoke(input);
+            }
+        } catch (Exception ignored) {
         }
         return false;
     }
 
-    //获取玩家控制坐骑的x轴(左右平行)
     @Override
     public float getInputX(LivingEntity entity) {
-
-        if (NMSUtils.getNmsEntity(entity) instanceof ServerPlayer player){
-            final Input clientInput = player.getLastClientInput();
-            return clientInput.left() ? 1 : (clientInput.right() ? -1 : 0);
+        try {
+            Object nmsEntity = getNmsEntity(entity);
+            if (serverPlayerClass.isInstance(nmsEntity)) {
+                Object input = getLastClientInputMethod.invoke(nmsEntity);
+                boolean left = (boolean) input.getClass().getMethod("left").invoke(input);
+                boolean right = (boolean) input.getClass().getMethod("right").invoke(input);
+                return left ? 1 : (right ? -1 : 0);
+            }
+        } catch (Exception ignored) {
         }
         return 0f;
     }
 
-    //获取玩家控制坐骑的z轴(前后)
     @Override
     public float getInputZ(LivingEntity entity) {
-        if (NMSUtils.getNmsEntity(entity) instanceof ServerPlayer player){
-            final Input clientInput = player.getLastClientInput();
-            return clientInput.backward() ? -1 : (clientInput.forward() ? 1 : 0);
+        try {
+            Object nmsEntity = getNmsEntity(entity);
+            if (serverPlayerClass.isInstance(nmsEntity)) {
+                Object input = getLastClientInputMethod.invoke(nmsEntity);
+                boolean backward = (boolean) input.getClass().getMethod("backward").invoke(input);
+                boolean forward = (boolean) input.getClass().getMethod("forward").invoke(input);
+                return backward ? -1 : (forward ? 1 : 0);
+            }
+        } catch (Exception ignored) {
         }
         return 0f;
     }
 
-    //??用处不明
     @Override
     public float getInputY(LivingEntity entity) {
-        if (NMSUtils.getNmsEntity(entity) instanceof ServerPlayer player){
-            final Input clientInput = player.getLastClientInput();
-            return clientInput.jump() ? 1 : (clientInput.shift() ? -1 : 0);
+        try {
+            Object nmsEntity = getNmsEntity(entity);
+            if (serverPlayerClass.isInstance(nmsEntity)) {
+                Object input = getLastClientInputMethod.invoke(nmsEntity);
+                boolean jump = (boolean) input.getClass().getMethod("jump").invoke(input);
+                boolean shift = (boolean) input.getClass().getMethod("shift").invoke(input);
+                return jump ? 1 : (shift ? -1 : 0);
+            }
+        } catch (Exception ignored) {
         }
         return 0f;
     }
 
     @Override
-    public void sendPacket(Player player,Packet<?>... packets) {
-        final Connection connection = getPlayerNetwork(player);
-//        connection.a(packets[0]);
-        if (connection != null){
-            if (connection.isConnected()){
-                final Channel channel = connection.channel;
-                for (Packet<?> p : packets) {
-                    if (p != null){
-                        channel.write(p);
+    public void sendPacket(Player player, Object... packets) {
+        try {
+            Object connection = getPlayerConnection(player);
+            if (connection != null) {
+                Method isConnected = connection.getClass().getMethod("isConnected");
+                if ((boolean) isConnected.invoke(connection)) {
+                    Object channel = connection.getClass().getField("channel").get(connection);
+                    Method writeMethod = channel.getClass().getMethod("write", Object.class);
+                    for (Object p : packets) {
+                        if (p != null) {
+                            writeMethod.invoke(channel, p);
+                        }
                     }
+                    channel.getClass().getMethod("flush").invoke(channel);
                 }
-                channel.flush();
             }
-
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 
-    public Connection getPlayerNetwork(Player player) {
-        return ((CraftPlayer) player).getHandle().connection.connection;
+    private Object getPlayerConnection(Player player) {
+        try {
+            Object handle = getHandleMethod.invoke(player);
+            java.lang.reflect.Field connField = serverPlayerClass.getField("connection");
+            Object playerConnection = connField.get(handle);
+            return playerConnection.getClass().getField("connection").get(playerConnection);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private Object getNmsEntity(LivingEntity entity) {
+        try {
+            return getHandleMethod.invoke(entity);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

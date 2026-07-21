@@ -1,0 +1,71 @@
+plugins {
+    id("java")
+    id("com.gradleup.shadow") version "8.3.5"
+}
+
+group = "cn.whiteg"
+version = "1.4.5"
+description = "BNes - NES Emulator Minecraft Plugin"
+
+java {
+    toolchain.languageVersion.set(JavaLanguageVersion.of(21))
+}
+
+sourceSets {
+    main {
+        java {
+            setSrcDirs(listOf("src"))
+        }
+        resources {
+            setSrcDirs(listOf("res"))
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://jitpack.io")
+    maven("https://repo.plasmoverse.com/releases")
+}
+
+dependencies {
+    // Paper API (provides Bukkit/Spigot API + Paper extensions)
+    compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
+
+    // Vault API (soft dependency)
+    compileOnly("com.github.MilkBowl:VaultAPI:1.7")
+
+    // halfnes - NES emulator core (JitPack tag: 062)
+    implementation("com.github.andrew-hoffman:halfnes:062")
+
+    // Plasmo Voice API (soft dependency)
+    compileOnly("su.plo.voice.api:server:2.1.13")
+    compileOnly("su.plo.voice.api:server-proxy-common:2.1.13")
+    compileOnly("su.plo.slib:api-server:1.5.4")
+}
+
+tasks {
+    compileJava {
+        options.encoding = Charsets.UTF_8.name()
+        options.release.set(21)
+    }
+
+    processResources {
+        filesMatching("plugin.yml") {
+            expand("version" to project.version)
+        }
+    }
+
+    shadowJar {
+        archiveClassifier.set("")
+    }
+
+    build {
+        dependsOn(shadowJar)
+    }
+}
+
+artifacts {
+    archives(tasks.shadowJar)
+}

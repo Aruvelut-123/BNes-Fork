@@ -1,15 +1,28 @@
 package cn.whiteg.bnes.buffmap;
 
-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
-
+import java.lang.reflect.Constructor;
 import java.util.Collections;
 import java.util.List;
 
-//无区域更新,直接发送完整画面
 public class NoneConstructor implements BuffMapConstructor {
+    private static Constructor<?> mapPatchCtor;
+
+    static {
+        try {
+            Class<?> cls = Class.forName("net.minecraft.world.level.saveddata.maps.MapItemSavedData$MapPatch");
+            mapPatchCtor = cls.getConstructor(int.class, int.class, int.class, int.class, byte[].class);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     @Override
-    public List<MapItemSavedData.MapPatch> makeUpdate(byte[] bytes) {
-        return Collections.singletonList(new MapItemSavedData.MapPatch(0,0,128,128,bytes));
+    public List<?> makeUpdate(byte[] bytes) {
+        try {
+            return Collections.singletonList(mapPatchCtor.newInstance(0, 0, 128, 128, bytes));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     @Override

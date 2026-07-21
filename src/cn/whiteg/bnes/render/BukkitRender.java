@@ -8,15 +8,9 @@ import cn.whiteg.bnes.nms.PlayerNms;
 import cn.whiteg.bnes.utils.FpsMonitor;
 import cn.whiteg.bnes.utils.MapUtils;
 import cn.whiteg.bnes.voicechat.VoiceChatAudioOut;
-import com.grapeshot.halfnes.APU;
 import com.grapeshot.halfnes.NES;
 import com.grapeshot.halfnes.ui.GUIInterface;
 import com.grapeshot.halfnes.video.NesColors;
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundMapItemDataPacket;
-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -80,15 +74,15 @@ public class BukkitRender implements GUIInterface {
                     ids.set(i,newId);
                     plugin.getLogger().warning(name + "存在MapId冲突 " + id + " 已创建新Id " + newId);
                 } else {
-                    view = Bukkit.getMap(id);
+                    view = Bukkit.getMap(id.shortValue());
                     if (view == null){
                         view = Bukkit.createMap(Bukkit.getWorlds().get(0));
-                        ids.set(i,view.getId());
+                        ids.set(i,(int) view.getId());
                     }
                 }
             } else {
                 view = Bukkit.createMap(Bukkit.getWorlds().get(0));
-                ids.add(view.getId());
+                ids.add((int) view.getId());
             }
             mapViews[i] = view;
             view.setScale(MapView.Scale.FAR);
@@ -133,13 +127,60 @@ public class BukkitRender implements GUIInterface {
         }
     }
 
+    // Reflection handles for halfnes private/inaccessible methods
+    private static java.lang.reflect.Method runframeMethod;
+    private static java.lang.reflect.Field apuField;
+    private static java.lang.reflect.Field aiField;
+    static {
+        try {
+            runframeMethod = NES.class.getDeclaredMethod("runframe");
+            runframeMethod.setAccessible(true);
+            apuField = NES.class.getDeclaredField("apu");
+            apuField.setAccessible(true);
+            Class<?> apuClass = apuField.getType();
+            aiField = apuClass.getDeclaredField("ai");
+            aiField.setAccessible(true);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private boolean isNesRunning() {
+        return nes != null && nes.runEmulation;
+    }
+
+    private void runNesFrame() {
+        try {
+            if (runframeMethod != null) runframeMethod.invoke(nes);
+        } catch (Exception ignored) {}
+    }
+
+    private Object getNesApu() {
+        try {
+            if (apuField != null) return apuField.get(nes);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private Object getApuAi(Object apu) {
+        try {
+            if (aiField != null) return aiField.get(apu);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private void setApuAi(Object apu, com.grapeshot.halfnes.audio.AudioOutInterface ai) {
+        try {
+            if (aiField != null) aiField.set(apu, ai);
+        } catch (Exception ignored) {}
+    }
+
     public synchronized void start() {
-        if (looper != null && !nes.isShutdown()) return;
+        if (looper != null && isNesRunning()) return;
         initRender();
         initNes(true);
         //创建线程
         looper = new Thread(() -> {
-            while (!nes.isShutdown()) {
+            while (isNesRunning()) {
                 if (!plugin.isEnabled()){
                     close();
                     return;
@@ -154,15 +195,9 @@ public class BukkitRender implements GUIInterface {
                         nextLoop += FULL_FPS_TIME;
                         if ((System.currentTimeMillis() - playerInput.lastPlay) >= plugin.setting.idleSleep)
                             break; //长时间无操作跳出
-                        if (nes.runEmulation) nes.runframe(); //执行模拟器框架
+                        if (nes.runEmulation) runNesFrame(); //执行模拟器框架
                         playerInput.update(); //更新控制
                         render(); //更新画面
-
-                        //不太准确的wait法
-//                        long total = System.nanoTime() - now;
-//                        long waitTime = (fpsTime - total) / 10000000;
-//                        if (waitTime <= 0) continue;
-//                        this.wait(waitTime);
                     }
                 }catch (Exception e){
                     e.printStackTrace();
@@ -185,7 +220,13 @@ public class BukkitRender implements GUIInterface {
     }
 
     public synchronized void close() {
-        if (nes != null) nes.quit();
+        if (nes != null) {
+            try {
+                nes.quit();
+            } catch (NoClassDefFoundError e) {
+                // halfnes quit() tries to access javafx.application.Platform which isn't available on servers
+            }
+        }
         if (mapViews != null) for (int i = 0; i < mapViews.length; i++) {
             mapViews[i].removeRenderer(imageMapRenders[i]);
         }
@@ -271,10 +312,15 @@ public class BukkitRender implements GUIInterface {
                 if (audioOutInterface == null){
                     audioOutInterface = new VoiceChatAudioOut(this,plugin.getVoiceChatPlugin());
                 }
-                final APU apu = nes.getApu();
-                if (apu.getAi() != audioOutInterface){
-                    apu.getAi().destroy();
-                    apu.setAi(audioOutInterface);
+                Object apu = getNesApu();
+                if (apu != null){
+                    Object currentAi = getApuAi(apu);
+                    if (currentAi != audioOutInterface){
+                        if (currentAi instanceof com.grapeshot.halfnes.audio.AudioOutInterface) {
+                            ((com.grapeshot.halfnes.audio.AudioOutInterface) currentAi).destroy();
+                        }
+                        setApuAi(apu, audioOutInterface);
+                    }
                 }
             }catch (Exception e){
                 e.printStackTrace();
@@ -328,17 +374,19 @@ public class BukkitRender implements GUIInterface {
             return 0;
         }
         int length = colors.length;
-        Packet<?>[][] frames = new Packet[length][]; //画面集合
+        Object[][] frames = new Object[length][]; //画面集合
         int size = 0;
         for (int i = 0; i < length; i++) {
-            List<MapItemSavedData.MapPatch> mapData = buffMap[i].makeUpdate(colors[i]);
+            java.util.List<?> mapData = buffMap[i].makeUpdate(colors[i]);
             if (mapData != null && !mapData.isEmpty()){
-                Packet<?>[] packets = new Packet[mapData.size()];
+                Object[] packets = new Object[mapData.size()];
                 for (int i1 = 0; i1 < packets.length; i1++) {
-                    MapItemSavedData.MapPatch mapPatch = mapData.get(i1);
+                    Object mapPatch = mapData.get(i1);
                     packets[i1] = PlayerNms.createMapPacket(ids.get(i),mapPatch);
-//                    packets[i1] = new ClientboundMapItemDataPacket(ids.get(i),(byte) 1,false,null,mapPatch);
-                    size += mapPatch.mapColors().length + 16;
+                    try {
+                        byte[] mapColors = (byte[]) mapPatch.getClass().getMethod("mapColors").invoke(mapPatch);
+                        size += mapColors.length + 16;
+                    } catch (Exception ignored) {}
                 }
                 frames[i] = packets;
             }
@@ -353,14 +401,14 @@ public class BukkitRender implements GUIInterface {
         final PlayerNms playerNms = plugin.getPlayerNms();
 
         for (Player player : players) {
-            for (Packet<?>[] packets : frames) {
+            for (Object[] packets : frames) {
                 if (packets == null) continue;
                 playerNms.sendPacket(player,packets);
             }
             //显示Fps
             if (plugin.setting.showFps && System.nanoTime() % 3 == 1 && (!plugin.setting.activelyRenderEveryone || playerInput.isPlaying(player))){
                 //使用spigot的ActionBar
-                player.spigot().sendMessage(ChatMessageType.ACTION_BAR,new TextComponent("§b" + renderFps.getFpsText() + " §a" + updateFps.getFpsText() + (plugin.setting.DEBUG ? ("§7 " + playerNms.getInputY(player)) : "")));
+                player.sendActionBar("§b" + renderFps.getFpsText() + " §a" + updateFps.getFpsText() + (plugin.setting.DEBUG ? ("§7 " + playerNms.getInputY(player)) : ""));
             }
         }
         return size;

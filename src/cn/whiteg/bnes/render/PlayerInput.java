@@ -162,7 +162,8 @@ public class PlayerInput implements Listener {
 
         //设定游戏机声音输出位置
         if (render.audioOutInterface != null && p == 0){
-            render.audioOutInterface.updateLoc(player.getLocation().add(player.getFacing().getDirection())); //获取玩家位置，并向前位移一米
+            org.bukkit.util.Vector dir = new org.bukkit.util.Vector(player.getFacing().getModX(), player.getFacing().getModY(), player.getFacing().getModZ());
+            render.audioOutInterface.updateLoc(player.getLocation().add(dir)); //获取玩家位置，并向前位移一米
 //            System.out.println("方向: " + player.getFacing());
         }
 

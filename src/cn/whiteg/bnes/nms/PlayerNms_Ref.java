@@ -2,10 +2,6 @@ package cn.whiteg.bnes.nms;
 
 import cn.whiteg.bnes.BNes;
 import cn.whiteg.bnes.utils.NMSUtils;
-import io.netty.channel.Channel;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.Packet;
-import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
@@ -19,95 +15,90 @@ public class PlayerNms_Ref implements PlayerNms {
     private static final Field inputY;
 
     static {
-        //根据结构获取骑乘输入控制
-        try{
-            Field[] result = NMSUtils.getFieldFormStructure(net.minecraft.world.entity.LivingEntity.class,boolean.class,float.class,float.class,float.class);
+        try {
+            Class<?> nmsLivingEntity = Class.forName("net.minecraft.world.entity.LivingEntity");
+            Field[] result = NMSUtils.getFieldFormStructure(nmsLivingEntity, boolean.class, float.class, float.class, float.class);
             jump = result[0];
             inputX = result[1];
             inputY = result[2];
             inputZ = result[3];
 
-            if (BNes.plugin.setting.DEBUG){
+            if (BNes.plugin != null && BNes.plugin.setting.DEBUG) {
                 System.out.println("jump映射: " + jump);
                 System.out.println("inputX映射: " + inputX);
                 System.out.println("inputY映射: " + inputY);
                 System.out.println("inputZ映射: " + inputZ);
             }
-
-
-//            //如果用NM
-//            try{
-//                packetSender = new NetworkPacket(); //1.20.2一下用这个，效率更高
-//            }catch (NoSuchFieldException e){
-//                packetSender = new PlayerConnectionPacket();//1.20.2或以上用这个
-//            }
-//            packetSender = new PaperSender();
-//            playerConnection = NMSUtils.getFieldFormType(EntityPlayer.class,PlayerConnection.class);
-        }catch (Exception e){
+        } catch (Exception e) {
             throw new RuntimeException(e);
         }
-
     }
 
-    //经过测试，Spigot无法使用这一映射
     @Override
     public boolean getJumping(LivingEntity entity) {
-        try{
+        try {
             return (boolean) jump.get(NMSUtils.getNmsEntity(entity));
-        }catch (Exception e){
+        } catch (Exception e) {
             return false;
         }
     }
 
-    //获取玩家控制坐骑的x轴(左右平行)
     @Override
     public float getInputX(LivingEntity entity) {
-        try{
+        try {
             return (float) inputX.get(NMSUtils.getNmsEntity(entity));
-        }catch (Exception e){
+        } catch (Exception e) {
             return 0f;
         }
     }
 
-    //获取玩家控制坐骑的z轴(前后)
     @Override
     public float getInputZ(LivingEntity entity) {
-        try{
+        try {
             return (float) inputZ.get(NMSUtils.getNmsEntity(entity));
-        }catch (Exception e){
+        } catch (Exception e) {
             return 0f;
         }
     }
 
-    //??用处不明
     @Override
     public float getInputY(LivingEntity entity) {
-        try{
+        try {
             return (float) inputY.get(NMSUtils.getNmsEntity(entity));
-        }catch (Exception e){
+        } catch (Exception e) {
             return 0f;
         }
     }
 
     @Override
-    public void sendPacket(Player player,Packet<?>... packets) {
-        final Connection connection = getPlayerNetwork(player);
-//        connection.a(packets[0]);
-        if (connection != null){
-            if (connection.isConnected()){
-                final Channel channel = connection.channel;
-                for (Packet<?> p : packets) {
-                    if (p != null){
-                        channel.write(p);
+    public void sendPacket(Player player, Object... packets) {
+        try {
+            Object connection = getPlayerNetwork(player);
+            if (connection != null) {
+                boolean isConnected = (boolean) connection.getClass().getMethod("isConnected").invoke(connection);
+                if (isConnected) {
+                    Object channel = connection.getClass().getField("channel").get(connection);
+                    java.lang.reflect.Method writeMethod = channel.getClass().getMethod("write", Object.class);
+                    for (Object p : packets) {
+                        if (p != null) {
+                            writeMethod.invoke(channel, p);
+                        }
                     }
+                    channel.getClass().getMethod("flush").invoke(channel);
                 }
-                channel.flush();
             }
-
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 
-    public Connection getPlayerNetwork(Player player) {
-        return ((CraftPlayer) player).getHandle().connection.connection;
+    public Object getPlayerNetwork(Player player) {
+        try {
+            Object handle = player.getClass().getMethod("getHandle").invoke(player);
+            Object playerConnection = handle.getClass().getField("connection").get(handle);
+            return playerConnection.getClass().getField("connection").get(playerConnection);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }
