@@ -57,8 +57,10 @@ public class BukkitRender implements GUIInterface {
     }
 
     //初始化
-    public synchronized void initRender() {
+    public void initRender() {
         if (mapViews != null) return;
+        synchronized (this) {
+            if (mapViews != null) return;
         int blockSize = size * size;
         buffMap = new BuffMapConstructor[blockSize]; //图片主动发送缓存
         imageMapRenders = new ImageMapRender[blockSize];   //创建地图渲染块
@@ -108,6 +110,7 @@ public class BukkitRender implements GUIInterface {
         PlayerController[] controllers = new PlayerController[]{new PlayerController(),new PlayerController()};
         playerInput = new PlayerInput(this,controllers);
         if (file == null) file = plugin.NON_CARD.toString();
+        }
     }
 
     public synchronized void initNes(boolean load) {
@@ -227,6 +230,7 @@ public class BukkitRender implements GUIInterface {
                 // halfnes quit() tries to access javafx.application.Platform which isn't available on servers
             }
         }
+        if (audioOutInterface != null) audioOutInterface.destroy();
         if (mapViews != null) for (int i = 0; i < mapViews.length; i++) {
             mapViews[i].removeRenderer(imageMapRenders[i]);
         }
@@ -304,8 +308,17 @@ public class BukkitRender implements GUIInterface {
         initAudio();
     }
 
+    // Called by VoiceChatPlugin to force source re-creation after addon init
+    public void tryReconnectVoiceChat() {
+        if (audioOutInterface != null) {
+            // The callback can also happen after a Plasmo Voice reload. A source,
+            // provider, and encoder created by the old server must not be reused.
+            audioOutInterface.resetConnection();
+        }
+    }
+
     //初始化语音输出
-    public void initAudio() {
+    public synchronized void initAudio() {
         //创建语音输出
         if (plugin.getVoiceChatPlugin() != null){
             try{
@@ -321,6 +334,9 @@ public class BukkitRender implements GUIInterface {
                         }
                         setApuAi(apu, audioOutInterface);
                     }
+                    // loadROM() destroys the previous APU output. Reconnect the reusable
+                    // voice output after attaching it to the newly created APU.
+                    audioOutInterface.resume();
                 }
             }catch (Exception e){
                 e.printStackTrace();

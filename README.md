@@ -1,37 +1,91 @@
-# BeautifulNes Minecraft服务器Nes模拟器插件
-<img width="160" src="icon.png" alt="logo"></br>
-## 基于 halfnes 开发:<https://github.com/andrew-hoffman/halfnes>
+# BNes Fork
 
-### 指令及权限
-* /bnes: 查看插件帮助(仅显示有权限使用的指令)
-* /bnes reload: 重载配置 - 权限bnes.command.reload
-* /bnes create <实例名>: 用指定实例名创建游戏机 - bnes.command.create (最后加个min参数可获得单地图游戏机)
-* /bnes map <实例名> [给与玩家:默认自己] : 获取指定实例的地图 - bnes.command.map
-* /bnes close <实例名>: 关闭指定游戏机 - bnes.command.close
-* /bnes showfps: 开关fps显示 - bnes.command.showfps
-* /bnes rename <实例名> <新实例名>: 重命名实例 - bnes.command.rename
-* /bnes card <卡带名称>: 获取指定卡带 - bnes.command.card
-* /bnes menu [页面:默认1]: 卡带菜单 - bnes.command.menu
+<p align="center">
+  <img width="160" src="icon.png" alt="BNes logo">
+</p>
 
-### 食用方法
-    需要椅子插件配合使用，没有椅子插件可以用矿车代替
-    将地图挂在墙上后，坐在椅子上右键地图可加入游戏。
-    最多支持2个玩家同时游玩
-######
-    首次运行会自动在插件数据目录创建roms文件夹，将需要运行的游戏丢进roms文件夹
-    会自动在插件目录创建non_card.nes文件，当创建新游戏机以及加载的rom无效时会加载这个测试rom，有需要可以自行替换。
-    听到游戏声音需要安装voicechat模组和插件
-		
-### 默认按键映射(可通过配置文件修改)
+在 Minecraft 服务器中运行 NES 游戏的地图模拟器插件。本项目基于
+[MoeWhite19/BNes](https://github.com/moewhite19/BNes) 和
+[halfnes](https://github.com/andrew-hoffman/halfnes) 继续维护。
 
-    游戏移动方向 > 手柄方向
-    跳跃 > 手柄A
-    交换副手 > 手柄B
-    左键地图 > select键
-    右键地图 > start键
-    “start”和“A”同时按下 > 重置游戏(受按键映射配置影响)
+> [!WARNING]
+> 这是社区维护的 Fork，并非原项目的官方发行版。本 Fork 的移植、排错和部分代码修改使用了
+> OpenAI Codex 辅助。AI 辅助代码可能仍存在未发现的问题，请在正式服务器部署前自行测试并备份数据；
+> 使用者需要自行承担兼容性和数据风险。
 
-## Download
-~~McBBS: https://www.mcbbs.net/thread-1267926-1-1.html~~
+## Fork 功能
 
-Releases: https://github.com/moewhite19/BNes/releases
+- 适配 Paper 1.21.1、Java 21 和现代 Gradle 构建。
+- 声明支持 Folia 调度环境。
+- 使用 Shadow JAR 打包 halfnes 模拟器核心。
+- 接入 Plasmo Voice 空间音频，将 NES 的 48 kHz 游戏声音实时编码为 Opus 并发送给附近玩家。
+- 修复 Plasmo Voice 音频断续、错误 PCM 帧导致的杂音、缓冲延迟、重连和资源清理问题。
+- 在 Plasmo Voice 中使用项目 `icon.png` 作为 BNes 音源图标。
+- GitHub Actions 自动执行构建；发布 GitHub Release 时自动上传插件 JAR，并在发布说明为空时生成更新日志。
+
+## 环境要求
+
+- Java 21
+- Paper 1.21.1 或兼容服务端
+- [Plasmo Voice](https://modrinth.com/plugin/plasmo-voice) 服务端插件和对应客户端模组（播放游戏声音所需）
+- Vault（可选，仅经济功能需要）
+- 支持坐下的椅子插件（推荐；也可以使用矿车代替）
+
+## 安装与使用
+
+1. 从本仓库的 [Releases](https://github.com/Aruvelut-123/BNes-Fork/releases) 下载 JAR，放入服务端 `plugins` 目录。
+2. 启动一次服务器，在 `plugins/BNes/roms` 中放入你有权使用的 NES ROM。
+3. 使用 `/bnes create <实例名>` 创建游戏机，或在末尾加入 `min` 参数创建单地图版本。
+4. 把生成的地图挂在墙上。坐在椅子上右键地图即可加入游戏。
+5. 最多支持两名玩家同时游玩。要听到游戏声音，服务端与客户端都必须正确安装并连接 Plasmo Voice。
+
+插件还会生成 `non_card.nes`，在新游戏机没有卡带或 ROM 无效时用作默认画面。
+
+## 命令与权限
+
+- `/bnes`：显示当前玩家可用的帮助。
+- `/bnes reload`：重载配置，权限 `bnes.command.reload`。
+- `/bnes create <实例名> [min]`：创建游戏机，权限 `bnes.command.create`。
+- `/bnes map <实例名> [玩家]`：获取游戏机地图，权限 `bnes.command.map`。
+- `/bnes close <实例名>`：关闭游戏机，权限 `bnes.command.close`。
+- `/bnes showfps`：切换 FPS 显示，权限 `bnes.command.showfps`。
+- `/bnes rename <实例名> <新名称>`：重命名实例，权限 `bnes.command.rename`。
+- `/bnes card <卡带名称>`：获取卡带，权限 `bnes.command.card`。
+- `/bnes menu [页码]`：打开卡带菜单，权限 `bnes.command.menu`。
+
+## 默认按键映射
+
+| Minecraft 操作 | NES 按键 |
+| --- | --- |
+| 移动方向 | 方向键 |
+| 跳跃 | A |
+| 交换副手 | B |
+| 左键地图 | Select |
+| 右键地图 | Start |
+| 同时按 Start 和 A | 重置游戏 |
+
+按键可以在插件配置文件中修改。
+
+## 本地构建
+
+```bash
+./gradlew clean build
+```
+
+Windows 可以运行：
+
+```powershell
+.\gradlew.bat clean build
+```
+
+构建产物位于 `build/libs/`。请确保 Gradle 本身运行在 JDK 21 上。
+
+## 自动发布
+
+在 GitHub 上发布 Release 后，`Release` 工作流会检出 Release 对应标签、执行完整构建并把
+`build/libs/BNes-*.jar` 上传为 Release 附件。如果 Release 正文为空，工作流还会调用 GitHub
+Release Notes API 自动生成自上一个标签以来的更新日志。
+
+## 许可证与致谢
+
+本项目沿用仓库中的 [LICENSE](LICENSE)。感谢 BNes 原作者、halfnes 项目以及所有相关依赖的维护者。

@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build release JAR
+        run: ./gradlew clean build --no-daemon
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: BNes-${{ github.event.release.tag_name }}
+          path: build/libs/BNes-*.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Generate release notes when empty
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          current_body="$(gh release view "$TAG" --json body --jq '.body // ""')"
+          if [[ -z "${current_body//[[:space:]]/}" ]]; then
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+              --raw-field tag_name="$TAG" --jq '.body' > release-notes.md
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            echo "Release already has notes; preserving the existing text."
+          fi
+
+      - name: Upload JAR to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" build/libs/BNes-*.jar --clobber

@@ -43,6 +43,9 @@ dependencies {
     compileOnly("su.plo.voice.api:server:2.1.13")
     compileOnly("su.plo.voice.api:server-proxy-common:2.1.13")
     compileOnly("su.plo.slib:api-server:1.5.4")
+
+    // Kotlin stdlib (needed by Plasmo Voice @Addon annotation)
+    compileOnly("org.jetbrains.kotlin:kotlin-stdlib:2.1.0")
 }
 
 tasks {
@@ -52,6 +55,10 @@ tasks {
     }
 
     processResources {
+        // Bundle the repository icon so Plasmo Voice can register it as the
+        // source-line icon through Plugin#getResource.
+        from("icon.png")
+
         filesMatching("plugin.yml") {
             expand("version" to project.version)
         }
