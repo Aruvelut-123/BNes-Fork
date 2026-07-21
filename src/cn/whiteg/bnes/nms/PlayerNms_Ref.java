@@ -3,7 +3,6 @@ package cn.whiteg.bnes.nms;
 import cn.whiteg.bnes.BNes;
 import cn.whiteg.bnes.utils.NMSUtils;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
 
 import java.lang.reflect.Field;
 
@@ -70,35 +69,4 @@ public class PlayerNms_Ref implements PlayerNms {
         }
     }
 
-    @Override
-    public void sendPacket(Player player, Object... packets) {
-        try {
-            Object connection = getPlayerNetwork(player);
-            if (connection != null) {
-                boolean isConnected = (boolean) connection.getClass().getMethod("isConnected").invoke(connection);
-                if (isConnected) {
-                    Object channel = connection.getClass().getField("channel").get(connection);
-                    java.lang.reflect.Method writeMethod = channel.getClass().getMethod("write", Object.class);
-                    for (Object p : packets) {
-                        if (p != null) {
-                            writeMethod.invoke(channel, p);
-                        }
-                    }
-                    channel.getClass().getMethod("flush").invoke(channel);
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    public Object getPlayerNetwork(Player player) {
-        try {
-            Object handle = player.getClass().getMethod("getHandle").invoke(player);
-            Object playerConnection = handle.getClass().getField("connection").get(handle);
-            return playerConnection.getClass().getField("connection").get(playerConnection);
-        } catch (Exception e) {
-            return null;
-        }
-    }
 }

@@ -18,7 +18,7 @@ public class debug extends HasCommandInterface {
         if (sender instanceof Player player){
             for (var render : plugin.getRenderMap().values()) {
                 for (Integer id : render.getIds()) {
-                    plugin.getPlayerNms().sendMap(player,id,new byte[16384]);
+                    plugin.getMapPacketDispatcher().sendMap(player,id,new byte[16384]);
                 }
             }
             sender.sendMessage("已清空地图画面");

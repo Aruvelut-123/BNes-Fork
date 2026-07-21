@@ -4,6 +4,7 @@ import cn.whiteg.bnes.common.CommandManage;
 import cn.whiteg.bnes.common.PluginBase;
 import cn.whiteg.bnes.listener.PlayerListener;
 import cn.whiteg.bnes.nms.PlayerNms;
+import cn.whiteg.bnes.packet.MapPacketDispatcher;
 import cn.whiteg.bnes.render.BukkitRender;
 import cn.whiteg.bnes.render.BukkitRender1x;
 import cn.whiteg.bnes.utils.CardFactory;
@@ -30,6 +31,7 @@ public class BNes extends PluginBase {
     public File romDir;
     public Setting setting;
     PlayerNms playerNms;
+    private MapPacketDispatcher mapPacketDispatcher;
     Map<String, BukkitRender> nameRenderMap = new HashMap<>();
     Map<Integer, BukkitRender> idRenderMap = new HashMap<>();
     CardFactory cardFactory;
@@ -70,6 +72,7 @@ public class BNes extends PluginBase {
 
     @Override
     public void onEnable() {
+        mapPacketDispatcher = new MapPacketDispatcher(this);
         commandManage = new CommandManage(this);
         // The public plugin name is BNes-Fork, while the stable command remains /bnes.
         commandManage.setExecutor("bnes");
@@ -184,6 +187,10 @@ public class BNes extends PluginBase {
 
     public PlayerNms getPlayerNms() {
         return playerNms;
+    }
+
+    public MapPacketDispatcher getMapPacketDispatcher() {
+        return mapPacketDispatcher;
     }
 
     public Set<String> getRenders() {

@@ -9,6 +9,8 @@ authors:
   - Baymaxawa
 website: https://github.com/Aruvelut-123/BNes-Fork
 softdepend:
+  - packetevents
+  - ProtocolLib
   - Vault
   - plasmovoice
 commands:

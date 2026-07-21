@@ -3,7 +3,8 @@ package cn.whiteg.bnes.render;
 import cn.whiteg.bnes.buffmap.BuffMapConstructor;
 import cn.whiteg.bnes.buffmap.ChunkConstructor;
 import cn.whiteg.bnes.buffmap.NoneConstructor;
-import cn.whiteg.bnes.nms.PlayerNms;
+import cn.whiteg.bnes.packet.MapPatch;
+import cn.whiteg.bnes.packet.MapUpdate;
 import cn.whiteg.bnes.utils.CommonUtils;
 import cn.whiteg.bnes.voicechat.VoiceChatAudioOut;
 import org.bukkit.entity.Player;
@@ -42,13 +43,13 @@ public class ImageMapRender extends MapRenderer {
                 if (handler.playerInput.isPlaying(player)) return;
                 String key = player.getName() + "#" + index;
                 var buffer = cacheMap.computeIfAbsent(key, s -> handler.plugin.setting.sendFullFrame ? new NoneConstructor() : new ChunkConstructor(4));
-                List<?> chunks = buffer.makeUpdate(colors);
+                List<MapPatch> chunks = buffer.makeUpdate(colors);
                 if (chunks != null) {
-                    Object[] packets = new Object[chunks.size()];
+                    MapUpdate[] packets = new MapUpdate[chunks.size()];
                     for (int i = 0; i < chunks.size(); i++) {
-                        packets[i] = PlayerNms.createMapPacket(index, chunks.get(i), ((byte) 2));
+                        packets[i] = new MapUpdate(index, (byte) 3, true, chunks.get(i));
                     }
-                    handler.plugin.getPlayerNms().sendPacket(player, packets);
+                    handler.plugin.getMapPacketDispatcher().send(player, packets);
                 }
             }
 

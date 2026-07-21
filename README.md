@@ -21,6 +21,8 @@
 - 接入 Plasmo Voice 空间音频，将 NES 的 48 kHz 游戏声音实时编码为 Opus 并发送给附近玩家。
 - 修复 Plasmo Voice 音频断续、错误 PCM 帧导致的杂音、缓冲延迟、重连和资源清理问题。
 - 在 Plasmo Voice 中使用项目 `icon.png` 作为 BNes 音源图标。
+- 修复远程玩家和独立服务器看不到游戏画面的问题；地图包优先通过 PacketEvents 发送，
+  未安装时依次回退到 ProtocolLib 和原生 Paper/NMS，并为后加入的观察者同步完整首帧。
 - GitHub Actions 自动执行构建；发布 GitHub Release 时自动上传插件 JAR，并在发布说明为空时生成更新日志。
 
 ## 环境要求
@@ -28,6 +30,8 @@
 - Java 21
 - Paper 1.21.1 或兼容服务端
 - [Plasmo Voice](https://modrinth.com/plugin/plasmo-voice) 服务端插件和对应客户端模组（播放游戏声音所需）
+- [PacketEvents](https://github.com/retrooper/packetevents)（可选，推荐的地图数据包发送后端）
+- [ProtocolLib](https://github.com/dmulloy2/ProtocolLib)（可选，PacketEvents 不可用时的备用后端）
 - Vault（可选，仅经济功能需要）
 - 支持坐下的椅子插件（推荐；也可以使用矿车代替）
 

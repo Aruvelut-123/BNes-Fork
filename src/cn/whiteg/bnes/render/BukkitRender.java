@@ -5,6 +5,8 @@ import cn.whiteg.bnes.buffmap.BuffMapConstructor;
 import cn.whiteg.bnes.buffmap.CAndSConstructor;
 import cn.whiteg.bnes.buffmap.NoneConstructor;
 import cn.whiteg.bnes.nms.PlayerNms;
+import cn.whiteg.bnes.packet.MapPatch;
+import cn.whiteg.bnes.packet.MapUpdate;
 import cn.whiteg.bnes.utils.FpsMonitor;
 import cn.whiteg.bnes.utils.MapUtils;
 import cn.whiteg.bnes.voicechat.VoiceChatAudioOut;
@@ -390,19 +392,16 @@ public class BukkitRender implements GUIInterface {
             return 0;
         }
         int length = colors.length;
-        Object[][] frames = new Object[length][]; //画面集合
+        MapUpdate[][] frames = new MapUpdate[length][]; //画面集合
         int size = 0;
         for (int i = 0; i < length; i++) {
-            java.util.List<?> mapData = buffMap[i].makeUpdate(colors[i]);
+            List<MapPatch> mapData = buffMap[i].makeUpdate(colors[i]);
             if (mapData != null && !mapData.isEmpty()){
-                Object[] packets = new Object[mapData.size()];
+                MapUpdate[] packets = new MapUpdate[mapData.size()];
                 for (int i1 = 0; i1 < packets.length; i1++) {
-                    Object mapPatch = mapData.get(i1);
-                    packets[i1] = PlayerNms.createMapPacket(ids.get(i),mapPatch);
-                    try {
-                        byte[] mapColors = (byte[]) mapPatch.getClass().getMethod("mapColors").invoke(mapPatch);
-                        size += mapColors.length + 16;
-                    } catch (Exception ignored) {}
+                    MapPatch mapPatch = mapData.get(i1);
+                    packets[i1] = new MapUpdate(ids.get(i), (byte) 3, true, mapPatch);
+                    size += mapPatch.colors().length + 16;
                 }
                 frames[i] = packets;
             }
@@ -417,9 +416,9 @@ public class BukkitRender implements GUIInterface {
         final PlayerNms playerNms = plugin.getPlayerNms();
 
         for (Player player : players) {
-            for (Object[] packets : frames) {
+            for (MapUpdate[] packets : frames) {
                 if (packets == null) continue;
-                playerNms.sendPacket(player,packets);
+                plugin.getMapPacketDispatcher().send(player,packets);
             }
             //显示Fps
             if (plugin.setting.showFps && System.nanoTime() % 3 == 1 && (!plugin.setting.activelyRenderEveryone || playerInput.isPlaying(player))){
@@ -497,7 +496,7 @@ public class BukkitRender implements GUIInterface {
                 while (it.hasNext()) {
                     final Map.Entry<Player, Long> entry = it.next();
                     final Player player = entry.getKey();
-                    if (player.isDead() || entry.getValue() < now){
+                    if (!player.isOnline() || player.isDead() || entry.getValue() < now){
                         if (plugin.setting.DEBUG) plugin.getLogger().info(getName() + "已移除渲染" + player.getName());
                         //移出不在线，或者超时未刷新的玩家
                         it.remove();
@@ -520,14 +519,17 @@ public class BukkitRender implements GUIInterface {
 
     //添加观察者
     public void putObservers(Player player) {
+        boolean newObserver;
         synchronized (observers) {
-/*            if(!observers.containsKey(player)){
-                //当玩家加入游戏时发送一次完整地图
-                for (int i = 0; i < ids.size(); i++) {
-                    plugin.getPlayerNms().sendMap(player,ids.get(i),colors[i]);
-                }
-            }*/
+            newObserver = !observers.containsKey(player);
             observers.put(player,System.currentTimeMillis() + 1000L * 20); //每次调用这个方法，为玩家主动渲染20秒
+        }
+        if (newObserver) {
+            // Delta updates are shared by all viewers. A late/remote viewer
+            // needs one complete snapshot before it can apply those deltas.
+            for (int i = 0; i < ids.size(); i++) {
+                plugin.getMapPacketDispatcher().sendMap(player,ids.get(i),colors[i]);
+            }
         }
     }
 

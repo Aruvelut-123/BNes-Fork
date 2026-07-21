@@ -1,16 +1,12 @@
 package cn.whiteg.bnes.nms;
 
-import cn.whiteg.bnes.BNes;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
 
 public class PlayerNms_Paper implements PlayerNms {
     private static Method getLastClientInputMethod;
     private static Method getHandleMethod;
-    private static Object connectionField; // Field object for 'connection'
-    private static Class<?> connectionClass;
     private static Class<?> serverPlayerClass;
 
     static {
@@ -18,8 +14,6 @@ public class PlayerNms_Paper implements PlayerNms {
             serverPlayerClass = Class.forName("net.minecraft.server.level.ServerPlayer");
             getLastClientInputMethod = serverPlayerClass.getMethod("getLastClientInput");
             getHandleMethod = Class.forName("org.bukkit.craftbukkit.entity.CraftPlayer").getMethod("getHandle");
-            connectionClass = Class.forName("net.minecraft.network.Connection");
-            connectionField = serverPlayerClass.getField("connection");
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -81,39 +75,6 @@ public class PlayerNms_Paper implements PlayerNms {
         } catch (Exception ignored) {
         }
         return 0f;
-    }
-
-    @Override
-    public void sendPacket(Player player, Object... packets) {
-        try {
-            Object connection = getPlayerConnection(player);
-            if (connection != null) {
-                Method isConnected = connection.getClass().getMethod("isConnected");
-                if ((boolean) isConnected.invoke(connection)) {
-                    Object channel = connection.getClass().getField("channel").get(connection);
-                    Method writeMethod = channel.getClass().getMethod("write", Object.class);
-                    for (Object p : packets) {
-                        if (p != null) {
-                            writeMethod.invoke(channel, p);
-                        }
-                    }
-                    channel.getClass().getMethod("flush").invoke(channel);
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    private Object getPlayerConnection(Player player) {
-        try {
-            Object handle = getHandleMethod.invoke(player);
-            java.lang.reflect.Field connField = serverPlayerClass.getField("connection");
-            Object playerConnection = connField.get(handle);
-            return playerConnection.getClass().getField("connection").get(playerConnection);
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     private Object getNmsEntity(LivingEntity entity) {

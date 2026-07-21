@@ -1,27 +1,17 @@
 package cn.whiteg.bnes.buffmap;
 
-import java.lang.reflect.Constructor;
+import cn.whiteg.bnes.packet.MapPatch;
+
 import java.util.Collections;
 import java.util.List;
 
 public class ScanningConstructor implements BuffMapConstructor {
     byte[] buff = new byte[16384];
-    private static Constructor<?> mapPatchCtor;
-
-    static {
-        try {
-            Class<?> cls = Class.forName("net.minecraft.world.level.saveddata.maps.MapItemSavedData$MapPatch");
-            mapPatchCtor = cls.getConstructor(int.class, int.class, int.class, int.class, byte[].class);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
     public ScanningConstructor() {
     }
 
     @Override
-    public List<?> makeUpdate(byte[] bytes) {
+    public List<MapPatch> makeUpdate(byte[] bytes) {
         int mw = 128, mh = 128, mx = 0, my = -1;
         loop:
         for (int y = 0; y < mh; y++) {
@@ -77,17 +67,9 @@ public class ScanningConstructor implements BuffMapConstructor {
                     rectangle[y * mw + x] = bytes[(my + y) * 128 + x + mx];
                 }
             }
-            try {
-                return Collections.singletonList(mapPatchCtor.newInstance(mx, my, mw, mh, rectangle));
-            } catch (Exception e) {
-                return null;
-            }
+            return Collections.singletonList(new MapPatch(mx, my, mw, mh, rectangle));
         }
-        try {
-            return Collections.singletonList(mapPatchCtor.newInstance(0, 0, 128, 128, bytes));
-        } catch (Exception e) {
-            return null;
-        }
+        return Collections.singletonList(new MapPatch(0, 0, 128, 128, bytes.clone()));
     }
 
     @Override

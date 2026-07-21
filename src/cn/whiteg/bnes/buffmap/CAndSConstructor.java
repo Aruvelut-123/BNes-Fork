@@ -1,7 +1,8 @@
 package cn.whiteg.bnes.buffmap;
 
+import cn.whiteg.bnes.packet.MapPatch;
+
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,17 +10,7 @@ public class CAndSConstructor implements BuffMapConstructor {
     private final int number;
     private final int width;
     byte[] buff = new byte[16384];
-    WeakReference<List<Object>> tmpList = new WeakReference<>(null);
-    private static Constructor<?> mapPatchCtor;
-
-    static {
-        try {
-            Class<?> cls = Class.forName("net.minecraft.world.level.saveddata.maps.MapItemSavedData$MapPatch");
-            mapPatchCtor = cls.getConstructor(int.class, int.class, int.class, int.class, byte[].class);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
+    WeakReference<List<MapPatch>> tmpList = new WeakReference<>(null);
 
     public CAndSConstructor(int size) {
         double dValue = 128d / size;
@@ -30,7 +21,7 @@ public class CAndSConstructor implements BuffMapConstructor {
 
     @SuppressWarnings("SuspiciousNameCombination")
     @Override
-    public List<?> makeUpdate(byte[] bytes) {
+    public List<MapPatch> makeUpdate(byte[] bytes) {
         var chunks = getTmpList(number);
         for (int start_x = 0; start_x < 128; start_x += width) {
             for (int start_y = 0; start_y < 128; start_y += width) {
@@ -84,11 +75,7 @@ public class CAndSConstructor implements BuffMapConstructor {
                         rectangle[y * w + x] = bytes[py * 128 + px];
                     }
                 }
-                try {
-                    chunks.add(mapPatchCtor.newInstance(m_x, m_y, w, h, rectangle));
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
+                chunks.add(new MapPatch(m_x, m_y, w, h, rectangle));
             }
         }
         if (chunks.isEmpty()) return null;
@@ -101,8 +88,8 @@ public class CAndSConstructor implements BuffMapConstructor {
         return buff;
     }
 
-    List<Object> getTmpList(int initialCapacity) {
-        List<Object> list = tmpList.get();
+    List<MapPatch> getTmpList(int initialCapacity) {
+        List<MapPatch> list = tmpList.get();
         if (list == null) {
             list = new ArrayList<>(initialCapacity);
             tmpList = new WeakReference<>(list);

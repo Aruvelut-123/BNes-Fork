@@ -78,7 +78,7 @@ public class PlayerInput implements Listener {
                 //重置画面,用于测试矩形发送程序
                 if (render.plugin.setting.DEBUG && controller.statusButton(PlayerController.Button.SELECT) && controller.statusButton(PlayerController.Button.A)){
                     for (Integer id : render.getIds()) {
-                        plugin.getPlayerNms().sendMap(player,id,new byte[128 * 128]);
+                        plugin.getMapPacketDispatcher().sendMap(player,id,new byte[128 * 128]);
                     }
                     return;
                 }
@@ -154,7 +154,7 @@ public class PlayerInput implements Listener {
             //当玩家加入游戏时发送一次完整地图
             List<Integer> ids = render.getIds();
             for (int i = 0; i < ids.size(); i++) {
-                plugin.getPlayerNms().sendMap(player,ids.get(i),render.colors[i]);
+                plugin.getMapPacketDispatcher().sendMap(player,ids.get(i),render.colors[i]);
             }
         }
 

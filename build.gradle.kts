@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "cn.whiteg"
-version = "1.0.0"
+version = "1.1.0"
 description = "BNes - NES Emulator Minecraft Plugin"
 
 java {
@@ -20,6 +20,11 @@ sourceSets {
             setSrcDirs(listOf("res"))
         }
     }
+    test {
+        java {
+            setSrcDirs(listOf("test"))
+        }
+    }
 }
 
 repositories {
@@ -27,6 +32,7 @@ repositories {
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://jitpack.io")
     maven("https://repo.plasmoverse.com/releases")
+    maven("https://repo.codemc.io/repository/maven-releases/")
 }
 
 dependencies {
@@ -35,6 +41,11 @@ dependencies {
 
     // Vault API (soft dependency)
     compileOnly("com.github.MilkBowl:VaultAPI:1.7")
+
+    // Optional packet backends. PacketEvents is preferred at runtime, then
+    // ProtocolLib, with a native Paper/NMS sender as the final fallback.
+    compileOnly("com.github.retrooper:packetevents-spigot:2.13.0")
+    compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
 
     // halfnes - NES emulator core (JitPack tag: 062)
     implementation("com.github.andrew-hoffman:halfnes:062")
@@ -46,6 +57,8 @@ dependencies {
 
     // Kotlin stdlib (needed by Plasmo Voice @Addon annotation)
     compileOnly("org.jetbrains.kotlin:kotlin-stdlib:2.1.0")
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
 }
 
 tasks {
@@ -62,6 +75,10 @@ tasks {
         filesMatching("plugin.yml") {
             expand("version" to project.version)
         }
+    }
+
+    test {
+        useJUnitPlatform()
     }
 
     shadowJar {
