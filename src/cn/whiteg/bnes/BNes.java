@@ -71,7 +71,8 @@ public class BNes extends PluginBase {
     @Override
     public void onEnable() {
         commandManage = new CommandManage(this);
-        commandManage.setExecutor();
+        // The public plugin name is BNes-Fork, while the stable command remains /bnes.
+        commandManage.setExecutor("bnes");
         cardFactory = new CardFactory(romDir,setting.cardItem);
         regListener(new PlayerListener(this));
         // Create VoiceChatPlugin early so initAudio() can find it

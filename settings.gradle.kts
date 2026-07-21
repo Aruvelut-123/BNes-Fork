@@ -5,4 +5,4 @@ pluginManagement {
     }
 }
 
-rootProject.name = "BNes"
+rootProject.name = "BNes-Fork"

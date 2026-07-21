@@ -34,12 +34,15 @@
 ## 安装与使用
 
 1. 从本仓库的 [Releases](https://github.com/Aruvelut-123/BNes-Fork/releases) 下载 JAR，放入服务端 `plugins` 目录。
-2. 启动一次服务器，在 `plugins/BNes/roms` 中放入你有权使用的 NES ROM。
+2. 启动一次服务器，在 `plugins/BNes-Fork/roms` 中放入你有权使用的 NES ROM。
 3. 使用 `/bnes create <实例名>` 创建游戏机，或在末尾加入 `min` 参数创建单地图版本。
 4. 把生成的地图挂在墙上。坐在椅子上右键地图即可加入游戏。
 5. 最多支持两名玩家同时游玩。要听到游戏声音，服务端与客户端都必须正确安装并连接 Plasmo Voice。
 
 插件还会生成 `non_card.nes`，在新游戏机没有卡带或 ROM 无效时用作默认画面。
+
+从旧版 `BNes` 升级时，请先关闭服务器，再把原来的 `plugins/BNes` 数据目录重命名或移动为
+`plugins/BNes-Fork`，否则新插件会创建一套空配置。
 
 ## 命令与权限
 
@@ -83,7 +86,7 @@ Windows 可以运行：
 ## 自动发布
 
 在 GitHub 上发布 Release 后，`Release` 工作流会检出 Release 对应标签、执行完整构建并把
-`build/libs/BNes-*.jar` 上传为 Release 附件。如果 Release 正文为空，工作流还会调用 GitHub
+`build/libs/BNes-Fork-*.jar` 上传为 Release 附件。如果 Release 正文为空，工作流还会调用 GitHub
 Release Notes API 自动生成自上一个标签以来的更新日志。
 
 ## 许可证与致谢

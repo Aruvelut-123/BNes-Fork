@@ -1,12 +1,19 @@
-name: BNes
-main: cn.whiteg.bnes.BNes
+name: BNes-Fork
 version: '${version}'
-api-version: 1.21
+main: cn.whiteg.bnes.BNes
+description: Run NES games on Minecraft maps with Plasmo Voice audio support.
+api-version: '1.21'
 folia-supported: true
-author: MoeWhite
-depend: [ ]
-softdepend: [ Vault , plasmovoice]
+authors:
+  - MoeWhite
+  - Baymaxawa
+website: https://github.com/Aruvelut-123/BNes-Fork
+softdepend:
+  - Vault
+  - plasmovoice
 commands:
   bnes:
-    description: The is BNes Command
-    aliases: [ 'nes','ns' ]
+    description: Manage BNes-Fork consoles and cartridges.
+    aliases:
+      - nes
+      - ns

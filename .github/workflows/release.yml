@@ -37,8 +37,8 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v6
         with:
-          name: BNes-${{ github.event.release.tag_name }}
-          path: build/libs/BNes-*.jar
+          name: BNes-Fork-${{ github.event.release.tag_name }}
+          path: build/libs/BNes-Fork-*.jar
           if-no-files-found: error
           retention-days: 30
 
@@ -62,4 +62,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" build/libs/BNes-*.jar --clobber
+        run: gh release upload "$TAG" build/libs/BNes-Fork-*.jar --clobber

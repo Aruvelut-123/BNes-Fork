@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "cn.whiteg"
-version = "1.4.5"
+version = "1.0.0"
 description = "BNes - NES Emulator Minecraft Plugin"
 
 java {

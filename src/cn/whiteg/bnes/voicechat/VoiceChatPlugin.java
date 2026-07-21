@@ -17,7 +17,7 @@ public class VoiceChatPlugin {
     volatile PlasmoVoiceServer voiceServer;
     volatile ServerSourceLine sourceLine;
 
-    @Addon(id = "bnes", name = "BNes", version = "1.4.5", authors = {"MoeWhite"})
+    @Addon(id = "bnes", name = "BNes-Fork", version = "1.0.0", authors = {"MoeWhite", "Baymaxawa"})
     public static class BNesAddon implements AddonInitializer {
         @InjectPlasmoVoice
         private PlasmoVoiceServer voiceServer;

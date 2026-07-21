@@ -38,7 +38,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v6
         with:
-          name: BNes-${{ github.sha }}
-          path: build/libs/BNes-*.jar
+          name: BNes-Fork-${{ github.sha }}
+          path: build/libs/BNes-Fork-*.jar
           if-no-files-found: error
           retention-days: 14
