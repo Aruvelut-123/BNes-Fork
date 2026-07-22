@@ -111,6 +111,10 @@ modrinth {
         "26.1", "26.1.1", "26.1.2", "26.2"
     )
     loaders.addAll("paper", "spigot", "folia")
+    dependencies {
+        optional.project("packetevents")
+        optional.project("plasmo-voice")
+    }
     changelog.set(providers.fileContents(layout.buildDirectory.file("changelog.md")).asText
         .orElse("See the GitHub release for changes in this version."))
     syncBodyFrom.set(rootProject.file("README.md").readText())
