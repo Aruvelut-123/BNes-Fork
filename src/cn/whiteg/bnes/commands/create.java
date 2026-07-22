@@ -30,23 +30,23 @@ public class create extends HasCommandInterface {
         try{
             CommonUtils.validKey(name);
         }catch (Exception exception){
-            sender.sendMessage(exception.getMessage());
+            sender.sendMessage(plugin.lang.message("commands.create.invalid-name"));
             return false;
         }
 
         BukkitRender render;
         render = plugin.getRender(name);
         if (render != null){
-            sender.sendMessage(" §b实例已存在");
+            sender.sendMessage(plugin.lang.message("commands.create.exists"));
             return false;
         }
 
         if (sender instanceof Player player && plugin.setting.createPrice > 0 && plugin.getEconomy() != null){
             var r = plugin.getEconomy().withdrawPlayer(player,plugin.setting.createPrice);
             if (r.type == EconomyResponse.ResponseType.SUCCESS){
-                sender.sendMessage(" §b消费§f" + r.amount + "§b创建游戏机");
+                sender.sendMessage(plugin.lang.message("commands.create.paid", "amount", r.amount));
             } else {
-                sender.sendMessage(" §b无法创建地图:§f" + r.errorMessage);
+                sender.sendMessage(plugin.lang.message("commands.create.failed", "error", r.errorMessage));
                 return false;
             }
         }
@@ -55,13 +55,13 @@ public class create extends HasCommandInterface {
         plugin.putRender(render);
         render.open(plugin.NON_CARD.toString());
         render.start();
-        sender.sendMessage(" §b创建游戏机" + name);
+        sender.sendMessage(plugin.lang.message("commands.create.created", "name", name));
         if (sender instanceof Player player){
             plugin.getPlayerNms().addInvOrDrop(player.getInventory(),render.getMaps());
         }
         String errorMsg = render.getErrorMsg();
         if (errorMsg != null){
-            sender.sendMessage(" §c出现错误:§f" + errorMsg);
+            sender.sendMessage(plugin.lang.message("commands.create.failed", "error", errorMsg));
         }
 
         return true;
@@ -79,6 +79,6 @@ public class create extends HasCommandInterface {
 
     @Override
     public String getDescription() {
-        return "创建游戏机:<实例名>";
+        return plugin.lang.text("commands.create.description");
     }
 }

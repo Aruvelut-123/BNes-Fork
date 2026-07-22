@@ -1,7 +1,7 @@
 name: BNes-Fork
 version: '${version}'
 main: cn.whiteg.bnes.BNes
-description: Run NES games on Minecraft maps with Plasmo Voice audio support.
+description: Run Nestalgia-powered NES games on Minecraft maps with save states and Plasmo Voice audio.
 api-version: '1.21'
 folia-supported: true
 authors:

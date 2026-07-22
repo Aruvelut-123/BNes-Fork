@@ -1,0 +1,33 @@
+prefix: '&3[&bBNes&3] &r'
+commands:
+  no-permission: '&cYou do not have permission.'
+  invalid: '&cUnknown command.'
+  player-only: '&cPlayers only.'
+  help-header: '&3[&b{plugin}&3]'
+  help-entry: '&a/{label} {command}&f: &b{description}'
+  reload: { description: 'Reload configuration and language files', success: '&aReload complete.' }
+  speed: { description: 'Show or set emulation speed: [percent]', current: '&bSpeed: &f{speed}%', changed: '&aSpeed changed to &f{speed}%&a.', invalid: '&cSpeed must be 10-1000.' }
+  card: { description: 'Get/download a cartridge: <URL/file>', missing: '&cROM not found: &f{name}', received: '&aCartridge received: &f{name}', downloading: '&bDownloading ROM...', downloaded: '&aDownloaded: &f{name}', download-failed: '&cDownload failed: &f{error}' }
+  menu: { description: 'Open the cartridge menu: [page]' }
+  saves: { description: 'Manage your save states: [page]', disabled: '&cSave states are disabled.' }
+  create: { description: 'Create a console: <name> [min]', invalid-name: '&cInvalid console name.', exists: '&cConsole already exists.', created: '&aCreated console &f{name}&a.', paid: '&aPaid &f{amount}&a.', failed: '&cCould not create console: &f{error}' }
+  close: { description: 'Close a console: <name>', success: '&aClosed console &f{name}&a.', missing: '&cConsole not found: &f{name}' }
+  map: { description: 'Get console maps: <console> [player]', player-missing: '&cPlayer not found.', render-missing: '&cConsole not found.', success: '&aMaps given to &f{player}&a.' }
+  rename: { description: 'Rename a console: <name> <new>', exists: '&cTarget name already exists.', missing: '&cConsole not found.', success: '&aConsole renamed.' }
+  showfps: { description: 'Toggle FPS display', changed: '&bFPS display: &f{state}' }
+  debug: { description: 'Clear client map frames (debug)', success: '&aMap frames cleared.' }
+menu:
+  cartridges-title: '&1Cartridges &8({page}/{pages})'
+  saves-title: '&1Your saves &8({page}/{pages})'
+  empty: '&eNothing is available.'
+  invalid-page: '&cInvalid page.'
+  cartridge-lore: ['&7ROM: &f{file}', '&7Price: &f{price}', '&eClick to receive and close']
+  save-lore: ['&7ROM: &f{rom}', '&7Created: &f{time}', '&aLeft click: download item', '&cRight click: delete']
+payment: { unavailable: '&cPaid cartridges require Vault.', insufficient: '&cPayment failed: &f{error}', charged: '&aPaid &f{price}&a for &f{name}&a.' }
+items:
+  save-name: '&bNES Save &7- &f{rom}'
+  save-lore: ['&7Owner: &f{owner}', '&7Created: &f{time}', '&eRight-click a matching console to load']
+save: { created: '&aSaved &f{rom}&a.', failed: '&cSave failed: &f{error}', loaded: '&aSave loaded.', load-failed: '&cLoad failed: &f{error}', wrong-rom: '&cThis save belongs to &f{rom}&c.', not-owner: '&cSave sharing is disabled.', deleted: '&aSave deleted.', item-received: '&aSave item received.' }
+console: { cartridge-loaded: '&aCartridge loaded: &f{name}', cartridge-failed: '&cCartridge failed: &f{error}', rom-rejected: 'Nestalgia rejected {rom}', joined: '&f{player} &ajoined as &f{port}P&a.', left: '&f{player} &eleft.', reset: '&eConsole reset.', stopped: '&cGame closed unexpectedly.', message-prefix: '&b{console}&r: ' }
+state: { enabled: enabled, disabled: disabled }
+hud: { fps: '&bRender {render} &aNetwork {update}{debug}', input: '&7forward={forward} side={side}' }

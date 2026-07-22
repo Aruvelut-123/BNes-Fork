@@ -6,7 +6,7 @@
 
 在 Minecraft 服务器中运行 NES 游戏的地图模拟器插件。本项目基于
 [MoeWhite19/BNes](https://github.com/moewhite19/BNes) 和
-[halfnes](https://github.com/andrew-hoffman/halfnes) 继续维护。
+[Nestalgia](https://github.com/tiagohm/nestalgia) 作为模拟核心继续维护。
 
 > [!WARNING]
 > 这是社区维护的 Fork，并非原项目的官方发行版。本 Fork 的移植、排错和部分代码修改使用了
@@ -17,7 +17,7 @@
 
 - 适配 Paper 1.21.1、Java 21 和现代 Gradle 构建。
 - 声明支持 Folia 调度环境。
-- 使用 Shadow JAR 打包 halfnes 模拟器核心。
+- 通过 JitPack 引入并使用 Shadow JAR 打包 Nestalgia 模拟器核心。
 - 接入 Plasmo Voice 空间音频，将 NES 的 48 kHz 游戏声音实时编码为 Opus 并发送给附近玩家。
 - 修复 Plasmo Voice 音频断续、错误 PCM 帧导致的杂音、缓冲延迟、重连和资源清理问题。
 - 在 Plasmo Voice 中使用项目 `icon.png` 作为 BNes 音源图标。
@@ -51,14 +51,16 @@
 ## 命令与权限
 
 - `/bnes`：显示当前玩家可用的帮助。
-- `/bnes reload`：重载配置，权限 `bnes.command.reload`。
+- `/bnes reload`：重载并规范化配置与语言文件，权限 `bnes.command.reload`。
 - `/bnes create <实例名> [min]`：创建游戏机，权限 `bnes.command.create`。
 - `/bnes map <实例名> [玩家]`：获取游戏机地图，权限 `bnes.command.map`。
 - `/bnes close <实例名>`：关闭游戏机，权限 `bnes.command.close`。
 - `/bnes showfps`：切换 FPS 显示，权限 `bnes.command.showfps`。
 - `/bnes rename <实例名> <新名称>`：重命名实例，权限 `bnes.command.rename`。
-- `/bnes card <卡带名称>`：获取卡带，权限 `bnes.command.card`。
+- `/bnes card <URL/文件名>`：获取本地卡带或下载 iNES ROM，权限 `bnes.command.card`。
 - `/bnes menu [页码]`：打开卡带菜单，权限 `bnes.command.menu`。
+- `/bnes saves [页码]`：管理个人存档（左键下载为物品，右键删除）。
+- `/bnes speed [百分比]`：查看或修改 Nestalgia 模拟速度。
 
 ## 默认按键映射
 
@@ -70,6 +72,7 @@
 | 左键地图 | Select |
 | 右键地图 | Start |
 | 同时按 Start 和 A | 重置游戏 |
+| 同时按 Select 和 A | 写入个人存档文件 |
 
 按键可以在插件配置文件中修改。
 
@@ -89,10 +92,11 @@ Windows 可以运行：
 
 ## 自动发布
 
-在 GitHub 上发布 Release 后，`Release` 工作流会检出 Release 对应标签、执行完整构建并把
-`build/libs/BNes-Fork-*.jar` 上传为 Release 附件。如果 Release 正文为空，工作流还会调用 GitHub
-Release Notes API 自动生成自上一个标签以来的更新日志。
+在 GitHub 上发布 Release 后，`Release` 工作流会检出对应标签、使用 git-cliff 从提交记录生成当前版本
+更新日志、执行完整构建并把 `build/libs/BNes-Fork-*.jar` 上传为 Release 附件。配置
+`MODRINTH_TOKEN` 与 `MODRINTH_PROJECT_ID` 仓库 Secret 后，同一工作流还会发布到 Modrinth，并标记支持
+Minecraft `1.21.x`、`26.1.x`、`26.2` 以及 Paper、Spigot、Folia。
 
 ## 许可证与致谢
 
-本项目沿用仓库中的 [LICENSE](LICENSE)。感谢 BNes 原作者、halfnes 项目以及所有相关依赖的维护者。
+本项目沿用仓库中的 [LICENSE](LICENSE)。感谢 BNes 原作者、Nestalgia 项目以及所有相关依赖的维护者。

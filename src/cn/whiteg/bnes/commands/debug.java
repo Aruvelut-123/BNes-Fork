@@ -21,7 +21,7 @@ public class debug extends HasCommandInterface {
                     plugin.getMapPacketDispatcher().sendMap(player,id,new byte[16384]);
                 }
             }
-            sender.sendMessage("已清空地图画面");
+            sender.sendMessage(plugin.lang.message("commands.debug.success"));
             return true;
         }
         return false;
@@ -29,7 +29,7 @@ public class debug extends HasCommandInterface {
 
     @Override
     public String getDescription() {
-        return "测试指令(仅限DEBUG)";
+        return plugin.lang.text("commands.debug.description");
     }
 
     //仅在测试时可用

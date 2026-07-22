@@ -29,16 +29,16 @@ public class map extends HasCommandInterface {
         if (args.length >= 2) player = Bukkit.getPlayer(args[1]);
         else if (sender instanceof Player p) player = p;
         if (player == null){
-            sender.sendMessage(" §b找不到玩家");
+            sender.sendMessage(plugin.lang.message("commands.map.player-missing"));
             return false;
         }
         var render = plugin.getRender(name);
         if (render == null){
-            sender.sendMessage(" §b找不到地图");
+            sender.sendMessage(plugin.lang.message("commands.map.render-missing"));
             return false;
         }
         player.getInventory().addItem(render.getMaps());
-        sender.sendMessage(" §b已将地图给与§f" + player.getDisplayName());
+        sender.sendMessage(plugin.lang.message("commands.map.success", "player", player.getDisplayName()));
         return true;
     }
 
@@ -52,6 +52,6 @@ public class map extends HasCommandInterface {
 
     @Override
     public String getDescription() {
-        return "获取实例地图: <实例> [玩家]";
+        return plugin.lang.text("commands.map.description");
     }
 }

@@ -1,62 +1,30 @@
 package cn.whiteg.bnes.render;
 
-import com.grapeshot.halfnes.ui.ControllerInterface;
+import br.tiagohm.nestalgia.core.ControlDevice;
+import br.tiagohm.nestalgia.core.StandardController;
 
-public class PlayerController implements ControllerInterface {
-    private int latchByte = 0;
-    private int controllerByte = 0;
-    private int outByte = 0;
+import java.util.EnumSet;
 
-    public PlayerController() {
-    }
+public final class PlayerController {
+    private final EnumSet<Button> pressed = EnumSet.noneOf(Button.class);
 
-    public void strobe() {
-        this.outByte = this.latchByte & 1;
-        this.latchByte = this.latchByte >> 1 | 256;
-    }
+    public synchronized void resetButtons() { pressed.clear(); }
+    public synchronized void releaseButton(Button button) { if (button != null) pressed.remove(button); }
+    public synchronized void pressButton(Button button) { if (button != null) pressed.add(button); }
+    public synchronized boolean statusButton(Button button) { return button != null && pressed.contains(button); }
 
-    public void output(boolean var1) {
-        this.latchByte = this.controllerByte;
-    }
-
-    public int peekOutput() {
-        return this.latchByte;
-    }
-
-    public int getbyte() {
-        return this.outByte;
-    }
-
-    public void resetButtons() {
-        this.controllerByte = 0;
-    }
-
-    public void releaseButton(Button button) {
-        this.controllerByte &= ~button.digit;
-    }
-
-    public void pressButton(Button button) {
-        if (button != null) this.controllerByte |= button.digit;
-    }
-
-    public boolean statusButton(Button button) {
-        return (this.controllerByte & button.digit) != 0;
+    public synchronized void apply(ControlDevice device) {
+        if (!(device instanceof StandardController)) return;
+        for (Button button : pressed) device.setBit(button.nestalgia);
     }
 
     public enum Button {
-        A(1),
-        B(2),
-        SELECT(4),
-        START(8),
-        UP(16),
-        DOWN(32),
-        LEFT(64),
-        RIGHT(128);
+        A(StandardController.Button.A), B(StandardController.Button.B),
+        SELECT(StandardController.Button.SELECT), START(StandardController.Button.START),
+        UP(StandardController.Button.UP), DOWN(StandardController.Button.DOWN),
+        LEFT(StandardController.Button.LEFT), RIGHT(StandardController.Button.RIGHT);
 
-        public final int digit;
-
-        Button(int digit) {
-            this.digit = digit;
-        }
+        final StandardController.Button nestalgia;
+        Button(StandardController.Button nestalgia) { this.nestalgia = nestalgia; }
     }
 }

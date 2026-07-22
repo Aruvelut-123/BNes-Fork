@@ -10,9 +10,11 @@ import cn.whiteg.bnes.packet.MapUpdate;
 import cn.whiteg.bnes.utils.FpsMonitor;
 import cn.whiteg.bnes.utils.MapUtils;
 import cn.whiteg.bnes.voicechat.VoiceChatAudioOut;
-import com.grapeshot.halfnes.NES;
-import com.grapeshot.halfnes.ui.GUIInterface;
-import com.grapeshot.halfnes.video.NesColors;
+import br.tiagohm.nestalgia.core.Console;
+import br.tiagohm.nestalgia.core.ControllerType;
+import br.tiagohm.nestalgia.core.EmulationSettings;
+import br.tiagohm.nestalgia.core.Emulator;
+import br.tiagohm.nestalgia.core.RenderingDevice;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -24,11 +26,15 @@ import org.bukkit.map.MapRenderer;
 import org.bukkit.map.MapView;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.nio.file.Files;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-public class BukkitRender implements GUIInterface {
-    final static long FULL_FPS_TIME = (long) ((1000d / 60d) * 1000000d); //内部框架fps时间
+public class BukkitRender implements RenderingDevice {
     final BNes plugin;
     final Map<Player, Long> observers = new HashMap<>(0);
     private final StringBuffer errorMsg = new StringBuffer(16);
@@ -45,11 +51,13 @@ public class BukkitRender implements GUIInterface {
     FpsMonitor updateFps = new FpsMonitor();
     BuffMapConstructor[] buffMap;
     int size = 2;
-    private NES nes;
+    private Emulator emulator;
+    private ExecutorService emulatorExecutor;
+    private final SwitchableAudioDevice audioDevice = new SwitchableAudioDevice();
+    private final AtomicBoolean closing = new AtomicBoolean();
+    private volatile boolean active;
     private long nextSendTime;
     private List<Integer> ids = new ArrayList<>(4); //MapIds
-    private Thread looper;
-    private long nextLoop = System.nanoTime();
     VoiceChatAudioOut audioOutInterface;
 
 
@@ -116,169 +124,84 @@ public class BukkitRender implements GUIInterface {
     }
 
     public synchronized void initNes(boolean load) {
-        if (nes == null){
+        if (emulator == null){
             initRender();
-            nes = new NES(this);
-            nes.setControllers(playerInput.getControllers()[0],playerInput.getControllers()[1]);
+            EmulationSettings settings = new EmulationSettings();
+            settings.emulationSpeed(plugin.setting.emulationSpeed);
+            settings.setSampleRate(VoiceChatAudioOut.SAMPLE_RATE);
+            settings.port1.type = ControllerType.NES_CONTROLLER;
+            settings.port2.type = ControllerType.NES_CONTROLLER;
+            emulatorExecutor = Executors.newSingleThreadExecutor(r -> {
+                Thread thread = new Thread(r, "BNes-" + name);
+                thread.setDaemon(true);
+                return thread;
+            });
+            emulator = new Emulator(new Console(settings), audioDevice, this, new NoopKeyManager(),
+                    List.of(playerInput), emulatorExecutor);
             if (load){
-                nes.loadROM(file);
-                if (!nes.runEmulation) nes.loadROM(plugin.NON_CARD.toString());
+                if (!loadRom(new File(file))) loadRom(plugin.NON_CARD);
                 initAudio();
-                var error = getErrorMsg();
-                if (error != null){
-                    messageBox("加载 " + name + "出现错误:" + error);
-                }
             }
         }
-    }
-
-    // Reflection handles for halfnes private/inaccessible methods
-    private static java.lang.reflect.Method runframeMethod;
-    private static java.lang.reflect.Field apuField;
-    private static java.lang.reflect.Field aiField;
-    static {
-        try {
-            runframeMethod = NES.class.getDeclaredMethod("runframe");
-            runframeMethod.setAccessible(true);
-            apuField = NES.class.getDeclaredField("apu");
-            apuField.setAccessible(true);
-            Class<?> apuClass = apuField.getType();
-            aiField = apuClass.getDeclaredField("ai");
-            aiField.setAccessible(true);
-        } catch (Exception ignored) {
-        }
-    }
-
-    private boolean isNesRunning() {
-        return nes != null && nes.runEmulation;
-    }
-
-    private void runNesFrame() {
-        try {
-            if (runframeMethod != null) runframeMethod.invoke(nes);
-        } catch (Exception ignored) {}
-    }
-
-    private Object getNesApu() {
-        try {
-            if (apuField != null) return apuField.get(nes);
-        } catch (Exception ignored) {}
-        return null;
-    }
-
-    private Object getApuAi(Object apu) {
-        try {
-            if (aiField != null) return aiField.get(apu);
-        } catch (Exception ignored) {}
-        return null;
-    }
-
-    private void setApuAi(Object apu, com.grapeshot.halfnes.audio.AudioOutInterface ai) {
-        try {
-            if (aiField != null) aiField.set(apu, ai);
-        } catch (Exception ignored) {}
     }
 
     public synchronized void start() {
-        if (looper != null && isNesRunning()) return;
         initRender();
         initNes(true);
-        //创建线程
-        looper = new Thread(() -> {
-            while (isNesRunning()) {
-                if (!plugin.isEnabled()){
-                    close();
-                    return;
-                }
-                try{
-                    long now = System.nanoTime();
-                    synchronized (this) {
-                        if (now < nextLoop){
-                            wait(1);
-                            continue;
-                        }
-                        nextLoop += FULL_FPS_TIME;
-                        if ((System.currentTimeMillis() - playerInput.lastPlay) >= plugin.setting.idleSleep)
-                            break; //长时间无操作跳出
-                        if (nes.runEmulation) runNesFrame(); //执行模拟器框架
-                        playerInput.update(); //更新控制
-                        render(); //更新画面
-                    }
-                }catch (Exception e){
-                    e.printStackTrace();
-                    break;
-                }
-            }
-            //跳出循环相当于暂停,线程也将被回收
-            looper = null;
-            playerInput.shutdown();
-            nes.pause();
-        });
-        //初始化计时器
-        nextLoop = System.nanoTime();
         nextSendTime = System.currentTimeMillis();
-        //进入循环，启用游戏机
-        looper.setName("BNes-" + name);
-        looper.start();
-        nes.resume();
+        active = true;
+        emulator.resume();
+        if (audioOutInterface != null) audioOutInterface.resume();
         playerInput.start();
     }
 
+    @Override
     public synchronized void close() {
-        if (nes != null) {
-            try {
-                nes.quit();
-            } catch (NoClassDefFoundError e) {
-                // halfnes quit() tries to access javafx.application.Platform which isn't available on servers
-            }
-        }
-        if (audioOutInterface != null) audioOutInterface.destroy();
+        if (!closing.compareAndSet(false, true)) return;
+        active = false;
+        playerInput.shutdown();
+        if (emulator != null) emulator.close();
+        if (emulatorExecutor != null) emulatorExecutor.shutdownNow();
+        audioDevice.close();
         if (mapViews != null) for (int i = 0; i < mapViews.length; i++) {
             mapViews[i].removeRenderer(imageMapRenders[i]);
         }
     }
 
     @Override
-    public NES getNes() {
-        initNes(true);
-        return nes;
-    }
-
-    @Override
-    public void setNES(NES nes) {
-        if (this.nes != null && nes != this.nes) throw new IllegalArgumentException(nes + " is What?");
-    }
-
-    @Override
-    public void setFrame(int[] frame,int[] bgcolor,boolean dotcrawl) {
+    public void updateFrame(int[] frame, int width, int height) {
+        if (colors == null) return;
         for (int fi = 0; fi < colors.length; fi++) {
             int fx = (fi % size) * 128, fy = (fi / size) * 128; //地图切割坐标偏移
             for (int x = 0; x < 128; x++) {
                 for (int y = 0; y < 128; y++) {
-                    int index = (y + fy) * 256 + x + fx;
+                    int index = (y + fy) * width + x + fx;
                     if (index >= frame.length) continue;
-                    int rgb = frame[index];
-                    rgb = NesColors.col[(rgb & 448) >> 6][rgb & 63];
-                    colors[fi][y * 128 + x] = MapUtils.matchColor(rgb);
+                    colors[fi][y * 128 + x] = MapUtils.matchColor(frame[index] & 0xFFFFFF);
                 }
             }
         }
         renderFps.draw();
     }
 
-    @Override
     public void messageBox(String s) {
         if (!errorMsg.isEmpty()) errorMsg.append("\n");
         errorMsg.append(s);
     }
 
     @Override
-    public void run() {
-    }
-
-    @Override
     public void render() {
+        if (!active) return;
+        playerInput.update();
         lastRender = System.currentTimeMillis();
+        if (!playerInput.isPlaying() && lastRender - playerInput.lastPlay >= plugin.setting.idleSleep) {
+            active = false;
+            emulator.pause();
+            if (audioOutInterface != null) audioOutInterface.pause();
+            playerInput.shutdown();
+            plugin.getLogger().info("[Emulator] " + name + " paused after idle timeout");
+            return;
+        }
         //主动更新画面到玩家
         if (lastRender >= nextSendTime){
             //获取发送字节数，自动调整fps
@@ -292,22 +215,25 @@ public class BukkitRender implements GUIInterface {
         }
     }
 
-    @Override
-    public void loadROMs(String s) {
-    }
-
     public synchronized void open(String file) {
         initNes(false);
         this.file = file;
-        nes.loadROM(file);
-        if (!nes.runEmulation){ //如果加载失败
-            nes.loadROM(plugin.NON_CARD.toString());
-        }
-
+        if (!loadRom(new File(file))) loadRom(plugin.NON_CARD);
         initRender();
-
-        //加载后重新写入语音聊天输出
         initAudio();
+    }
+
+    private boolean loadRom(File rom) {
+        try {
+            boolean loaded = emulator.load(Files.readAllBytes(rom.toPath()), rom.getName(), new byte[0]);
+            if (!loaded) messageBox(plugin.lang.text("console.rom-rejected", "rom", rom.getName()));
+            else plugin.getLogger().info("[Emulator] " + name + " loaded " + rom.getName());
+            return loaded;
+        } catch (IOException | RuntimeException e) {
+            messageBox(e.getMessage());
+            plugin.getLogger().warning("[Emulator] Failed to load " + rom + ": " + e.getMessage());
+            return false;
+        }
     }
 
     // Called by VoiceChatPlugin to force source re-creation after addon init
@@ -321,29 +247,19 @@ public class BukkitRender implements GUIInterface {
 
     //初始化语音输出
     public synchronized void initAudio() {
-        //创建语音输出
-        if (plugin.getVoiceChatPlugin() != null){
-            try{
-                if (audioOutInterface == null){
-                    audioOutInterface = new VoiceChatAudioOut(this,plugin.getVoiceChatPlugin());
-                }
-                Object apu = getNesApu();
-                if (apu != null){
-                    Object currentAi = getApuAi(apu);
-                    if (currentAi != audioOutInterface){
-                        if (currentAi instanceof com.grapeshot.halfnes.audio.AudioOutInterface) {
-                            ((com.grapeshot.halfnes.audio.AudioOutInterface) currentAi).destroy();
-                        }
-                        setApuAi(apu, audioOutInterface);
-                    }
-                    // loadROM() destroys the previous APU output. Reconnect the reusable
-                    // voice output after attaching it to the newly created APU.
-                    audioOutInterface.resume();
-                }
-            }catch (Exception e){
-                e.printStackTrace();
-            }
+        if (plugin.setting.audioEnabled && plugin.getVoiceChatPlugin() != null) {
+            if (audioOutInterface == null) audioOutInterface = new VoiceChatAudioOut(this, plugin.getVoiceChatPlugin());
+            audioDevice.setDelegate(audioOutInterface);
+            if (active) audioOutInterface.resume();
+        } else {
+            audioDevice.setDelegate(null);
         }
+    }
+
+    public synchronized void reloadAudio() {
+        audioDevice.setDelegate(null);
+        audioOutInterface = null;
+        if (emulator != null) initAudio();
     }
 
     public void saveTo(ConfigurationSection sc) {
@@ -381,7 +297,31 @@ public class BukkitRender implements GUIInterface {
     }
 
     public void reset() {
-        getNes().reset();
+        initNes(true);
+        emulator.reset(true);
+    }
+
+    @Override
+    public void reset(boolean softReset) {
+        if (!softReset && colors != null) for (byte[] color : colors) Arrays.fill(color, (byte) 0);
+    }
+
+    public byte[] saveState() {
+        initNes(true);
+        return emulator.saveState();
+    }
+
+    public void restoreState(byte[] data) {
+        initNes(true);
+        emulator.restoreState(data);
+    }
+
+    public void applySpeed(int percent) {
+        if (emulator != null) emulator.getSettings().emulationSpeed(percent);
+    }
+
+    public String getRomFileName() {
+        return file == null ? null : new File(file).getName();
     }
 
     //画面同步更新渲染
@@ -423,7 +363,8 @@ public class BukkitRender implements GUIInterface {
             //显示Fps
             if (plugin.setting.showFps && System.nanoTime() % 3 == 1 && (!plugin.setting.activelyRenderEveryone || playerInput.isPlaying(player))){
                 //使用spigot的ActionBar
-                player.sendActionBar("§b" + renderFps.getFpsText() + " §a" + updateFps.getFpsText() + (plugin.setting.DEBUG ? ("§7 " + playerNms.getInputY(player)) : ""));
+                player.sendActionBar(plugin.lang.text("hud.fps", "render", renderFps.getFpsText(),
+                        "update", updateFps.getFpsText(), "debug", plugin.setting.DEBUG ? " " + playerNms.getInputY(player) : ""));
             }
         }
         return size;
@@ -463,7 +404,7 @@ public class BukkitRender implements GUIInterface {
     }
 
     public boolean isActive() {
-        return looper != null;
+        return active;
     }
 
     public long lastRender() {

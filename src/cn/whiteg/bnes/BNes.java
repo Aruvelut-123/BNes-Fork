@@ -9,6 +9,7 @@ import cn.whiteg.bnes.render.BukkitRender;
 import cn.whiteg.bnes.render.BukkitRender1x;
 import cn.whiteg.bnes.utils.CardFactory;
 import cn.whiteg.bnes.utils.CommonUtils;
+import cn.whiteg.bnes.utils.SchedulerUtil;
 import cn.whiteg.bnes.voicechat.VoiceChatPlugin;
 import net.milkbowl.vault.economy.Economy;
 import org.bukkit.Bukkit;
@@ -29,12 +30,16 @@ public class BNes extends PluginBase {
     public static BNes plugin;
     public final File NON_CARD;
     public File romDir;
+    public File saveDir;
     public Setting setting;
+    public Lang lang;
     PlayerNms playerNms;
     private MapPacketDispatcher mapPacketDispatcher;
     Map<String, BukkitRender> nameRenderMap = new HashMap<>();
     Map<Integer, BukkitRender> idRenderMap = new HashMap<>();
     CardFactory cardFactory;
+    private SaveManager saveManager;
+    private MenuManager menuManager;
     private CommandManage commandManage;
     private Economy economy;
     private VoiceChatPlugin voiceChatPlugin;
@@ -53,8 +58,12 @@ public class BNes extends PluginBase {
         saveDefaultConfig();
         plugin = this;
         setting = new Setting(this);
+        lang = new Lang(this);
+        lang.reload(setting.lang);
         romDir = new File(getDataFolder(),"roms");
         if (!romDir.exists()) romDir.mkdir();
+        saveDir = new File(getDataFolder(), "saves");
+        if (!saveDir.exists()) saveDir.mkdir();
         if (!NON_CARD.exists()){
             try{
                 NON_CARD.createNewFile();
@@ -76,8 +85,11 @@ public class BNes extends PluginBase {
         commandManage = new CommandManage(this);
         // The public plugin name is BNes-Fork, while the stable command remains /bnes.
         commandManage.setExecutor("bnes");
-        cardFactory = new CardFactory(romDir,setting.cardItem);
+        cardFactory = new CardFactory(this, romDir);
+        saveManager = new SaveManager(this, saveDir);
         regListener(new PlayerListener(this));
+        menuManager = new MenuManager(this);
+        regListener(menuManager);
         // Create VoiceChatPlugin early so initAudio() can find it
         Plugin plasmoPlugin = Bukkit.getPluginManager().getPlugin("plasmovoice");
         if (plasmoPlugin != null){
@@ -87,8 +99,7 @@ public class BNes extends PluginBase {
         loadRenders();
         final Logger logger = getLogger();
         logger.info("Current Nms: " + playerNms.getClass().getSimpleName());
-        // Delay Vault hookup only
-        Bukkit.getGlobalRegionScheduler().runDelayed(this, scheduledTask -> {
+        SchedulerUtil.run(this, () -> {
             Plugin vaultPlugin = Bukkit.getPluginManager().getPlugin("Vault");
             if (vaultPlugin != null){
                 RegisteredServiceProvider<Economy> economyProvider = getServer().getServicesManager().getRegistration(Economy.class);
@@ -97,7 +108,7 @@ public class BNes extends PluginBase {
                     logger.info("hooked: " + vaultPlugin.getDescription().getFullName());
                 }
             }
-        },15);
+        });
 
     }
 
@@ -115,6 +126,7 @@ public class BNes extends PluginBase {
         nameRenderMap.clear();
         idRenderMap.clear();
         commandManage = null;
+        if (saveManager != null) saveManager.close();
     }
 
     public void loadRenders() {
@@ -215,6 +227,25 @@ public class BNes extends PluginBase {
 
     public CardFactory getCardFactory() {
         return cardFactory;
+    }
+
+    public SaveManager getSaveManager() {
+        return saveManager;
+    }
+
+    public MenuManager getMenuManager() {
+        return menuManager;
+    }
+
+    public void reloadPlugin() {
+        setting.reload();
+        lang.reload(setting.lang);
+        cardFactory = new CardFactory(this, romDir);
+        for (BukkitRender render : nameRenderMap.values()) {
+            render.applySpeed(setting.emulationSpeed);
+            render.reloadAudio();
+        }
+        getLogger().info("Reloaded configuration, language, emulator speed and audio settings");
     }
 
     public Economy getEconomy() {

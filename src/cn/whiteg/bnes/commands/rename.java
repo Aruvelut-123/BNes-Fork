@@ -27,13 +27,13 @@ public class rename extends HasCommandInterface {
         var name = args[0];
         var newName = args[1];
         if (plugin.getRender(newName) != null){
-            sender.sendMessage(newName + "§b已存在");
+            sender.sendMessage(plugin.lang.message("commands.rename.exists"));
             return false;
         }
         CommonUtils.validKey(newName);
         BukkitRender render = plugin.removeRender(name);
         if (render == null){
-            sender.sendMessage("找不到地图");
+            sender.sendMessage(plugin.lang.message("commands.rename.missing"));
             return false;
         }
         render.setName(newName);
@@ -45,7 +45,7 @@ public class rename extends HasCommandInterface {
         }catch (Exception exception){
             exception.printStackTrace();
         }
-        sender.sendMessage("重命名完成");
+        sender.sendMessage(plugin.lang.message("commands.rename.success"));
         return true;
     }
 
@@ -59,6 +59,6 @@ public class rename extends HasCommandInterface {
 
     @Override
     public String getDescription() {
-        return "重命名实例: <实例名> <新名字>";
+        return plugin.lang.text("commands.rename.description");
     }
 }

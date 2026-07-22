@@ -2,6 +2,8 @@ package cn.whiteg.bnes.render;
 
 import cn.whiteg.bnes.BNes;
 import cn.whiteg.bnes.Setting;
+import br.tiagohm.nestalgia.core.ControlDevice;
+import br.tiagohm.nestalgia.core.InputProvider;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemFrame;
@@ -21,7 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-public class PlayerInput implements Listener {
+public class PlayerInput implements Listener, InputProvider {
     final BNes plugin;
     private final BukkitRender render;
     private final PlayerController[] controllers;
@@ -30,8 +32,11 @@ public class PlayerInput implements Listener {
     private final AtomicBoolean[] RMB = new AtomicBoolean[]{new AtomicBoolean(),new AtomicBoolean()};
     private final AtomicBoolean[] SWAP = new AtomicBoolean[]{new AtomicBoolean(),new AtomicBoolean()};
     private final AtomicBoolean[] DROP = new AtomicBoolean[]{new AtomicBoolean(),new AtomicBoolean()};
+    private final boolean[] resetHeld = new boolean[2];
+    private final boolean[] saveHeld = new boolean[2];
     long lastPlay;
     long nextUpdate;
+    private boolean registered;
 
     public PlayerInput(BukkitRender render,PlayerController[] controllers) {
         this.render = render;
@@ -44,13 +49,13 @@ public class PlayerInput implements Listener {
     public void update() {
         long now = System.currentTimeMillis();
         if (now < nextUpdate) return;
-        nextUpdate += plugin.setting.playerInputFps;
+        nextUpdate = now + plugin.setting.playerInputFps;
         Setting setting = plugin.setting;
         for (int p = 0; p < 2; p += 1) {
             var player = players[p];
             if (player != null){
                 if (player.isDead() || player.getVehicle() == null){
-                    broadcast(player.getName() + " §b§l退出游戏§f");
+                    broadcast(plugin.lang.text("console.left", "player", player.getName()));
                     players[p] = null;
                     continue;
                 }
@@ -69,12 +74,18 @@ public class PlayerInput implements Listener {
                 if (LMB[p].getAndSet(false)) controller.pressButton(setting.onLMB);
                 if (RMB[p].getAndSet(false)) controller.pressButton(setting.onRMB);
 
-                //重置游戏
-                if (controller.statusButton(PlayerController.Button.START) && controller.statusButton(PlayerController.Button.A)){
+                boolean resetPressed = matches(plugin.setting.resetBinding, controller);
+                if (resetPressed && !resetHeld[p]) {
                     render.reset();
-                    broadcast(" §b§l重启游戏§f");
-                    return;
+                    broadcast(plugin.lang.text("console.reset"));
                 }
+                resetHeld[p] = resetPressed;
+
+                boolean savePressed = matches(plugin.setting.saveBinding, controller);
+                if (savePressed && !saveHeld[p] && plugin.setting.savesEnabled) {
+                    plugin.getSaveManager().saveAsync(player, render);
+                }
+                saveHeld[p] = savePressed;
                 //重置画面,用于测试矩形发送程序
                 if (render.plugin.setting.DEBUG && controller.statusButton(PlayerController.Button.SELECT) && controller.statusButton(PlayerController.Button.A)){
                     for (Integer id : render.getIds()) {
@@ -91,9 +102,29 @@ public class PlayerInput implements Listener {
                 if (ad > 0.4) controller.pressButton(PlayerController.Button.LEFT);
                 if (ad < -0.4) controller.pressButton(PlayerController.Button.RIGHT);
                 if (ws > 0.4) controller.pressButton(PlayerController.Button.UP);
-                if (plugin.setting.DEBUG) player.sendActionBar("ws=" + ws + " ad=" + ad);
+                if (plugin.setting.DEBUG) player.sendActionBar(plugin.lang.text("hud.input", "forward", ws, "side", ad));
             }
         }
+    }
+
+    private boolean matches(String binding, PlayerController controller) {
+        if (binding == null || binding.isBlank()) return false;
+        for (String part : binding.split("\\+")) {
+            try {
+                if (!controller.statusButton(PlayerController.Button.valueOf(part.trim().toUpperCase()))) return false;
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public boolean setInput(ControlDevice device) {
+        int port = device.port;
+        if (port < 0 || port >= controllers.length) return false;
+        controllers[port].apply(device);
+        return true;
     }
 
     @EventHandler(priority = EventPriority.LOW)
@@ -147,7 +178,7 @@ public class PlayerInput implements Listener {
 
     private void playerJoin(Player player,int p) {
         players[p] = player;
-        broadcast(player.getName() + " §b§l加入游戏§f" + " §a" + (p + 1) + "P");
+        broadcast(plugin.lang.text("console.joined", "player", player.getName(), "port", p + 1));
         lastPlay = System.currentTimeMillis();
 
         if (!plugin.setting.activelyRenderEveryone){
@@ -232,7 +263,7 @@ public class PlayerInput implements Listener {
 
     public void message(String str) {
         for (Player player : players) {
-            if (player != null) player.sendMessage("§b" + render.getDisplayName() + "§r: " + str);
+            if (player != null) player.sendMessage(plugin.lang.text("console.message-prefix", "console", render.getDisplayName()) + str);
         }
     }
 
@@ -240,14 +271,24 @@ public class PlayerInput implements Listener {
         return controllers;
     }
 
-    public void start() {
-        Bukkit.getPluginManager().registerEvents(this,plugin);
+    public synchronized void start() {
+        if (!registered) {
+            Bukkit.getPluginManager().registerEvents(this,plugin);
+            registered = true;
+        }
         lastPlay = System.currentTimeMillis();
     }
 
-    public void shutdown() {
-        if (isPlaying()) broadcast("游戏意外关闭"); //在有玩家的情况下提示玩家
+    public synchronized void shutdown() {
+        if (isPlaying()) broadcast(plugin.lang.text("console.stopped"));
         Arrays.fill(players,null);
+        Arrays.fill(resetHeld, false);
+        Arrays.fill(saveHeld, false);
+        for (AtomicBoolean value : LMB) value.set(false);
+        for (AtomicBoolean value : RMB) value.set(false);
+        for (AtomicBoolean value : SWAP) value.set(false);
+        for (AtomicBoolean value : DROP) value.set(false);
         HandlerList.unregisterAll(this);
+        registered = false;
     }
 }

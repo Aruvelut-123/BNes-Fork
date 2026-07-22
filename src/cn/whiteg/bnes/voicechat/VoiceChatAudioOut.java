@@ -2,7 +2,7 @@ package cn.whiteg.bnes.voicechat;
 
 import cn.whiteg.bnes.BNes;
 import cn.whiteg.bnes.render.BukkitRender;
-import com.grapeshot.halfnes.audio.AudioOutInterface;
+import br.tiagohm.nestalgia.core.AudioDevice;
 import org.bukkit.Location;
 import su.plo.slib.api.server.position.ServerPos3d;
 import su.plo.slib.api.server.world.McServerWorld;
@@ -19,8 +19,8 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.TimeUnit;
 
-public class VoiceChatAudioOut implements AudioOutInterface {
-    static final int SAMPLE_RATE = 48_000;
+public class VoiceChatAudioOut implements AudioDevice {
+    public static final int SAMPLE_RATE = 48_000;
     private static final int SAMPLES_PER_FRAME = SAMPLE_RATE / 50;
     private static final int SAMPLE_BUFFER_SIZE = SAMPLES_PER_FRAME * 3;
     private static final int MAX_QUEUED_FRAMES = 10;
@@ -53,8 +53,7 @@ public class VoiceChatAudioOut implements AudioOutInterface {
         this.distance = (short) Math.max(16, Math.min(Short.MAX_VALUE, configuredDistance));
     }
 
-    @Override
-    public void outputSample(int sample) {
+    private void outputSample(int sample) {
         StreamingFrameProvider provider = frameProvider;
         if (paused || provider == null || provider.isClosed()) return;
 
@@ -73,8 +72,7 @@ public class VoiceChatAudioOut implements AudioOutInterface {
         }
     }
 
-    @Override
-    public void flushFrame(boolean waitIfBufferFull) {
+    private void flushFrame() {
         StreamingFrameProvider provider = frameProvider;
         if (provider == null || provider.isClosed()) {
             clearSampleBuffer();
@@ -110,7 +108,6 @@ public class VoiceChatAudioOut implements AudioOutInterface {
         if (sender != null) sender.pause();
     }
 
-    @Override
     public void resume() {
         paused = false;
 
@@ -125,14 +122,12 @@ public class VoiceChatAudioOut implements AudioOutInterface {
         }
     }
 
-    @Override
     public synchronized void destroy() {
         paused = true;
         clearSampleBuffer();
         disconnectLocked();
     }
 
-    @Override
     public boolean bufferHasLessThan(int samples) {
         synchronized (sampleBufferLock) {
             return bufferedSamples < samples;
@@ -223,6 +218,35 @@ public class VoiceChatAudioOut implements AudioOutInterface {
 
     public BukkitRender getRender() {
         return render;
+    }
+
+    @Override
+    public void play(short[] buffer, int length, int sampleRate, boolean stereo) {
+        if (buffer == null || length <= 0) return;
+        int channels = stereo ? 2 : 1;
+        int frames = Math.min(length, buffer.length / channels);
+        for (int i = 0; i < frames; i++) {
+            int sample = buffer[i * channels];
+            if (stereo) sample = (sample + buffer[i * channels + 1]) / 2;
+            outputSample(sample);
+        }
+        flushFrame();
+    }
+
+    @Override
+    public void stop() {
+        pause();
+    }
+
+    @Override
+    public void processEndOfFrame() {
+        flushFrame();
+        tryReconnect();
+    }
+
+    @Override
+    public void close() {
+        destroy();
     }
 
     private void tryReconnect() {

@@ -1,6 +1,7 @@
 package cn.whiteg.bnes.common;
 
 import cn.whiteg.bnes.utils.PluginUtil;
+import cn.whiteg.bnes.BNes;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
@@ -82,16 +83,17 @@ public class CommandManage extends CommandInterface {
                 return subCommand.onCommand(sender,cmd,label,new String[]{});
             }
         } else {
-            sender.sendMessage("无效指令");
+            sender.sendMessage(((BNes) plugin).lang.message("commands.invalid"));
         }
         return false;
     }
 
     public boolean onMain(CommandSender sender) {
-        sender.sendMessage("§3[§b" + plugin.getDescription().getFullName() + "§3]");
+        BNes bnes = (BNes) plugin;
+        sender.sendMessage(bnes.lang.text("commands.help-header", "plugin", plugin.getDescription().getFullName()));
         for (Map.Entry<String, CommandInterface> entry : commandMap.entrySet()) {
             CommandInterface ci = entry.getValue();
-            if (ci.canUseCommand(sender)) sender.sendMessage("§a" + ci.getName() + "§f:§b " + ci.getDescription());
+            if (ci.canUseCommand(sender)) sender.sendMessage(bnes.lang.text("commands.help-entry", "label", "bnes", "command", ci.getName(), "description", ci.getDescription()));
         }
         return true;
     }

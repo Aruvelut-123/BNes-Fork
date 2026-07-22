@@ -1,7 +1,6 @@
 package cn.whiteg.bnes.voicechat;
 
 import cn.whiteg.bnes.BNes;
-import com.grapeshot.halfnes.PrefsSingleton;
 import su.plo.voice.api.addon.AddonInitializer;
 import su.plo.voice.api.addon.InjectPlasmoVoice;
 import su.plo.voice.api.addon.annotation.Addon;
@@ -17,7 +16,7 @@ public class VoiceChatPlugin {
     volatile PlasmoVoiceServer voiceServer;
     volatile ServerSourceLine sourceLine;
 
-    @Addon(id = "bnes", name = "BNes-Fork", version = "1.1.0", authors = {"MoeWhite", "Baymaxawa"})
+    @Addon(id = "bnes", name = "BNes-Fork", version = "1.2.0", authors = {"MoeWhite", "Baymaxawa"})
     public static class BNesAddon implements AddonInitializer {
         @InjectPlasmoVoice
         private PlasmoVoiceServer voiceServer;
@@ -36,9 +35,7 @@ public class VoiceChatPlugin {
     public VoiceChatPlugin(BNes plugin) {
         this.plugin = plugin;
         addon.parent = this;
-        // Plasmo Voice consumes 48 kHz, 20 ms Opus frames. Set this before the
-        // addon can initialize and before any HalfNES APU is constructed.
-        PrefsSingleton.get().putInt("sampleRate",VoiceChatAudioOut.SAMPLE_RATE);
+        // Nestalgia is configured at 48 kHz by each console, matching Plasmo Voice.
         try {
             PlasmoVoiceServer.getAddonsLoader().load(addon);
         } catch (Exception e) {

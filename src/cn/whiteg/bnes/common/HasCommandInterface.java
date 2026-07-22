@@ -2,6 +2,7 @@ package cn.whiteg.bnes.common;
 
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import cn.whiteg.bnes.BNes;
 
 import java.util.List;
 
@@ -17,7 +18,7 @@ public abstract class HasCommandInterface extends CommandInterface {
         if (canUseCommand(sender)){
             return executo(sender,cmd,str,args);
         } else {
-            sender.sendMessage("§b阁下当前不能使用这条指令");
+            sender.sendMessage(BNes.getPlugin().lang.message("commands.no-permission"));
             return false;
         }
     }

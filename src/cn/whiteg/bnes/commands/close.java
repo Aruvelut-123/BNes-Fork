@@ -26,10 +26,10 @@ public class close extends HasCommandInterface {
         BukkitRender render = plugin.removeRender(key);
         if (render != null){
             render.close();
-            sender.sendMessage("已关闭游戏机: " + key);
+            sender.sendMessage(plugin.lang.message("commands.close.success", "name", key));
             plugin.getRenderStore().set(key,null);
         } else {
-            sender.sendMessage("找不到游戏机: " + key);
+            sender.sendMessage(plugin.lang.message("commands.close.missing", "name", key));
         }
         return true;
     }
@@ -44,6 +44,6 @@ public class close extends HasCommandInterface {
 
     @Override
     public String getDescription() {
-        return "关闭指定游戏机: <实例名字>";
+        return plugin.lang.text("commands.close.description");
     }
 }

@@ -1,10 +1,11 @@
 plugins {
     id("java")
     id("com.gradleup.shadow") version "8.3.5"
+    id("com.modrinth.minotaur") version "2.8.10"
 }
 
 group = "cn.whiteg"
-version = "1.1.0"
+version = "1.2.0"
 description = "BNes - NES Emulator Minecraft Plugin"
 
 java {
@@ -47,8 +48,9 @@ dependencies {
     compileOnly("com.github.retrooper:packetevents-spigot:2.13.0")
     compileOnly("net.dmulloy2:ProtocolLib:5.4.0")
 
-    // halfnes - NES emulator core (JitPack tag: 062)
-    implementation("com.github.andrew-hoffman:halfnes:062")
+    // Official Nestalgia JitPack library coordinate.
+    implementation("com.github.tiagohm.nestalgia:core:main-SNAPSHOT")
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.0")
 
     // Plasmo Voice API (soft dependency)
     compileOnly("su.plo.voice.api:server:2.1.13")
@@ -92,4 +94,18 @@ tasks {
 
 artifacts {
     archives(tasks.shadowJar)
+}
+
+modrinth {
+    token.set(providers.environmentVariable("MODRINTH_TOKEN"))
+    projectId.set(providers.environmentVariable("MODRINTH_PROJECT_ID"))
+    versionNumber.set(project.version.toString())
+    versionName.set("BNes-Fork ${project.version}")
+    versionType.set("release")
+    uploadFile.set(tasks.shadowJar)
+    gameVersions.addAll("1.21.x", "26.1.x", "26.2")
+    loaders.addAll("paper", "spigot", "folia")
+    changelog.set(providers.fileContents(layout.buildDirectory.file("changelog.md")).asText
+        .orElse("See the GitHub release for changes in this version."))
+    syncBodyFrom.set(rootProject.file("README.md").readText())
 }

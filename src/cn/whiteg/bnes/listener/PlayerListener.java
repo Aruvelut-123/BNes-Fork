@@ -11,6 +11,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.meta.MapMeta;
 import org.bukkit.map.MapView;
 
@@ -23,6 +24,7 @@ public class PlayerListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
         var entity = event.getRightClicked();
         if (entity instanceof ItemFrame itemFrame){
             if (useItem(event.getPlayer(),itemFrame.getItem(),false,event)){
@@ -44,6 +46,7 @@ public class PlayerListener implements Listener {
             if (event != null && !event.isCancelled()){
                 PlayerInventory inventory = player.getInventory();
                 ItemStack itemInHand = inventory.getItemInMainHand();
+                if (plugin.getSaveManager().load(player, itemInHand, render)) return true;
                 if (plugin.getCardFactory().isCard(itemInHand) && !player.hasCooldown(itemInHand.getType())){
                     player.setCooldown(itemInHand.getType(),20);
                     if (itemInHand.getAmount() > 1){
@@ -64,9 +67,9 @@ public class PlayerListener implements Listener {
                     }
                     String errorMsg = render.getErrorMsg();
                     if (errorMsg != null){
-                        player.sendMessage(" §c加载Rom时出现错误:" + errorMsg);
+                        player.sendMessage(plugin.lang.message("console.cartridge-failed", "error", errorMsg));
                     } else {
-                        render.getPlayerInput().broadcast(" §b已更换卡带");
+                        render.getPlayerInput().broadcast(plugin.lang.text("console.cartridge-loaded", "name", render.getDisplayName()));
                     }
                     return true;
                 }
