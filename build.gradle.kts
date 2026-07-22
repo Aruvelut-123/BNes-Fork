@@ -103,7 +103,13 @@ modrinth {
     versionName.set("BNes-Fork ${project.version}")
     versionType.set("release")
     uploadFile.set(tasks.shadowJar)
-    gameVersions.addAll("1.21.x", "26.1.x", "26.2")
+    // Modrinth's upload API only accepts concrete game-version variants here;
+    // the aggregate labels shown by its UI (for example 1.21.x) are not valid.
+    gameVersions.addAll(
+        "1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5",
+        "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11",
+        "26.1", "26.1.1", "26.1.2", "26.2"
+    )
     loaders.addAll("paper", "spigot", "folia")
     changelog.set(providers.fileContents(layout.buildDirectory.file("changelog.md")).asText
         .orElse("See the GitHub release for changes in this version."))
